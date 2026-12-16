@@ -8,9 +8,11 @@
   <meta name="theme-color" content="#f7f3eb" media="(prefers-color-scheme: light)" />
   <meta name="theme-color" content="#181614" media="(prefers-color-scheme: dark)" />
   <title>我的雲端書櫃 | Bookshelf Cloud</title>
-  <!-- 自訂 iPhone 主畫面與瀏覽器分頁 Icon（暖棕書本圖示） -->
-  <link rel="apple-touch-icon" sizes="180x180" href="./icon.png?v=2" />
-  <link rel="icon" type="image/png" href="./icon.png?v=2" />
+
+  <!-- iPhone 主畫面與瀏覽器分頁 Icon（搭配根目錄 icon.png） -->
+  <link rel="apple-touch-icon" sizes="180x180" href="./icon.png?v=3" />
+  <link rel="icon" type="image/png" href="./icon.png?v=3" />
+
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
   <script>
@@ -57,10 +59,8 @@
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans TC", sans-serif;
       -webkit-tap-highlight-color: transparent;
     }
-    /* 隱藏捲軸但保留滑動 */
     .no-scrollbar::-webkit-scrollbar { display: none; }
     .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
-    /* 掃描框樣式微調 */
     #reader video { border-radius: 0.75rem; object-fit: cover; }
   </style>
 </head>
@@ -79,11 +79,9 @@
     </div>
 
     <div class="flex items-center gap-2">
-      <!-- 深淺色切換按鈕 -->
-      <button id="themeToggleBtn" title="切換深淺色（目前跟隨系統/手動）" class="p-2 rounded-full hover:bg-black/5 dark:hover:bg-white/10">
+      <button id="themeToggleBtn" title="切換深淺色（跟隨系統/手動）" class="p-2 rounded-full hover:bg-black/5 dark:hover:bg-white/10">
         <i id="themeIcon" data-lucide="sun-moon" class="w-5 h-5"></i>
       </button>
-      <!-- 帳號頭像 / 登入按鈕 -->
       <button id="authModalBtn" class="flex items-center gap-1.5 text-xs font-medium px-2.5 py-1.5 rounded-full border border-paper-border dark:border-darkPaper-border bg-paper-bg dark:bg-darkPaper-bg">
         <i data-lucide="user" class="w-4 h-4"></i>
         <span id="userLabel">未登入</span>
@@ -96,7 +94,6 @@
 
     <!-- ==================== 分頁 1：藏書總覽 ==================== -->
     <section id="tab-library" class="tab-content space-y-4">
-      <!-- 統計儀表板 -->
       <div class="grid grid-cols-3 gap-2.5">
         <div class="bg-paper-card dark:bg-darkPaper-card border border-paper-border dark:border-darkPaper-border rounded-xl p-3">
           <div class="text-xs text-paper-muted dark:text-darkPaper-muted">總藏書量</div>
@@ -117,7 +114,6 @@
         </div>
       </div>
 
-      <!-- 搜尋與篩選列 -->
       <div class="space-y-2">
         <div class="relative">
           <i data-lucide="search" class="w-4 h-4 absolute left-3 top-3 text-paper-muted dark:text-darkPaper-muted"></i>
@@ -128,7 +124,6 @@
           </button>
         </div>
 
-        <!-- 篩選膠囊按鈕 -->
         <div class="flex gap-2 overflow-x-auto no-scrollbar pb-1 text-xs">
           <button data-filter="all" class="filter-chip active px-3 py-1.5 rounded-full font-medium bg-paper-accent text-white dark:bg-darkPaper-accent dark:text-darkPaper-bg shrink-0">全部系列</button>
           <button data-filter="missing" class="filter-chip px-3 py-1.5 rounded-full font-medium bg-paper-card dark:bg-darkPaper-card border border-paper-border dark:border-darkPaper-border shrink-0">⚠️ 有缺冊</button>
@@ -139,10 +134,7 @@
         </div>
       </div>
 
-      <!-- 系列分層列表容器 -->
-      <div id="seriesListContainer" class="space-y-3">
-        <!-- 動態渲染系列卡片 -->
-      </div>
+      <div id="seriesListContainer" class="space-y-3"></div>
     </section>
 
     <!-- ==================== 分頁 2：掃描與建檔 ==================== -->
@@ -164,7 +156,6 @@
           </div>
         </div>
 
-        <!-- 相機畫面區域 -->
         <div id="reader" class="w-full overflow-hidden rounded-xl bg-black/90 min-h-[220px] flex items-center justify-center text-white text-xs">
           點擊下方按鈕啟動相機掃描書背條碼
         </div>
@@ -181,7 +172,6 @@
           </button>
         </div>
 
-        <!-- 手動輸入 ISBN 查詢 -->
         <div class="pt-2 border-t border-paper-border dark:border-darkPaper-border">
           <label class="text-xs text-paper-muted dark:text-darkPaper-muted block mb-1">反光掃不到？直接輸入 10 或 13 碼 ISBN：</label>
           <div class="flex gap-2">
@@ -194,7 +184,6 @@
         </div>
       </div>
 
-      <!-- 批次 ISBN 輸入區塊 -->
       <div class="bg-paper-card dark:bg-darkPaper-card border border-paper-border dark:border-darkPaper-border rounded-2xl p-4 space-y-2.5">
         <h3 class="font-bold text-sm flex items-center gap-1.5">
           <i data-lucide="list-plus" class="w-4 h-4 text-paper-accent dark:text-darkPaper-accent"></i>
@@ -211,9 +200,8 @@
       </div>
     </section>
 
-    <!-- ==================== 分頁 3：待購清單與購書日曆（方案A + 方案C） ==================== -->
+    <!-- ==================== 分頁 3：待購清單與購書日曆 ==================== -->
     <section id="tab-wishlist" class="tab-content hidden space-y-4">
-      <!-- 新增待購 / 追蹤新書發售表單 -->
       <div class="bg-paper-card dark:bg-darkPaper-card border border-paper-border dark:border-darkPaper-border rounded-2xl p-4 space-y-3">
         <h2 class="font-bold text-base flex items-center gap-1.5">
           <i data-lucide="calendar-heart" class="w-5 h-5 text-paper-accent dark:text-darkPaper-accent"></i>
@@ -233,7 +221,6 @@
         </div>
       </div>
 
-      <!-- 視圖切換：待購清單 vs. 月曆時間軸 -->
       <div class="flex items-center justify-between">
         <div class="flex gap-2 text-xs">
           <button id="viewWishListBtn" class="px-3 py-1.5 rounded-lg font-medium bg-paper-accent text-white dark:bg-darkPaper-accent dark:text-darkPaper-bg">待購清單</button>
@@ -244,10 +231,8 @@
         </button>
       </div>
 
-      <!-- 待購列表區 -->
       <div id="wishlistContainer" class="space-y-2.5"></div>
 
-      <!-- 月曆視圖區（方案 A） -->
       <div id="calendarContainer" class="hidden bg-paper-card dark:bg-darkPaper-card border border-paper-border dark:border-darkPaper-border rounded-2xl p-4 space-y-3">
         <div class="flex items-center justify-between">
           <button id="prevMonthBtn" class="p-1.5 rounded-lg hover:bg-black/5 dark:hover:bg-white/10"><i data-lucide="chevron-left" class="w-4 h-4"></i></button>
@@ -264,7 +249,6 @@
 
     <!-- ==================== 分頁 4：分享卡、Excel 匯入匯出與設定 ==================== -->
     <section id="tab-tools" class="tab-content hidden space-y-4">
-      <!-- 1. 一鍵生成收藏分享卡 / 二手售書圖 -->
       <div class="bg-paper-card dark:bg-darkPaper-card border border-paper-border dark:border-darkPaper-border rounded-2xl p-4 space-y-3">
         <h2 class="font-bold text-base flex items-center gap-1.5">
           <i data-lucide="image" class="w-5 h-5 text-paper-accent dark:text-darkPaper-accent"></i>
@@ -279,18 +263,14 @@
           </button>
         </div>
 
-        <!-- 預覽與下載區 -->
         <div id="shareCardPreviewWrapper" class="hidden space-y-2 pt-2">
-          <div id="shareCardCanvasTarget" class="p-5 rounded-2xl bg-gradient-to-br from-[#f5ebe0] to-[#e3d5ca] text-[#2c241d] shadow-md">
-            <!-- 動態產生分享卡內容 -->
-          </div>
+          <div id="shareCardCanvasTarget" class="p-5 rounded-2xl bg-gradient-to-br from-[#f5ebe0] to-[#e3d5ca] text-[#2c241d] shadow-md"></div>
           <button id="downloadShareCardBtn" class="w-full py-2.5 rounded-xl bg-emerald-600 text-white text-sm font-medium flex items-center justify-center gap-1.5">
             <i data-lucide="download" class="w-4 h-4"></i> 下載 PNG 圖片分享
           </button>
         </div>
       </div>
 
-      <!-- 2. Excel / CSV 不限次數匯入匯出 -->
       <div class="bg-paper-card dark:bg-darkPaper-card border border-paper-border dark:border-darkPaper-border rounded-2xl p-4 space-y-3">
         <h2 class="font-bold text-base flex items-center gap-1.5">
           <i data-lucide="file-spreadsheet" class="w-5 h-5 text-paper-accent dark:text-darkPaper-accent"></i>
@@ -310,7 +290,6 @@
         </p>
       </div>
 
-      <!-- 3. 自訂書架分類管理 -->
       <div class="bg-paper-card dark:bg-darkPaper-card border border-paper-border dark:border-darkPaper-border rounded-2xl p-4 space-y-2.5">
         <h2 class="font-bold text-base flex items-center gap-1.5">
           <i data-lucide="folder-kanban" class="w-5 h-5 text-paper-accent dark:text-darkPaper-accent"></i>
@@ -354,6 +333,9 @@
         <h3 id="bookModalTitle" class="font-bold text-base">確認書籍資料</h3>
         <button id="closeBookModalBtn" class="p-1 rounded-full hover:bg-black/10"><i data-lucide="x" class="w-5 h-5"></i></button>
       </div>
+
+      <!-- 資料庫查詢狀態提示橫幅 -->
+      <div id="apiStatusBanner" class="hidden p-3 rounded-xl text-xs leading-relaxed"></div>
 
       <!-- 重複購買警告橫幅 -->
       <div id="duplicateWarningBanner" class="hidden p-3 rounded-xl bg-rose-100 dark:bg-rose-950/80 border border-rose-400 text-rose-800 dark:text-rose-200 text-xs space-y-1">
@@ -522,11 +504,11 @@
       signOut, onAuthStateChanged
     } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
     import {
-      getFirestore, collection, doc, setDoc, deleteDoc, onSnapshot, writeBatch
+      getFirestore, collection, doc, setDoc, deleteDoc, onSnapshot
     } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
 
     // =========================================================================
-    // 【重要設定區】請將你在 Firebase 控制台複製的 firebaseConfig 貼在下方替換
+    // 【已代入你的專屬 Firebase 設定碼】
     // =========================================================================
     const firebaseConfig = {
       apiKey: "AIzaSyBY1ZuZXAs7f8tlefF4x6VJqdAoLnQgx5M",
@@ -561,11 +543,10 @@
     let calYear = new Date().getFullYear();
     let calMonth = new Date().getMonth();
 
-    // ==================== 初始化 Lucide 圖示與深淺色主題 ====================
     lucide.createIcons();
 
     function applyTheme() {
-      const savedTheme = localStorage.getItem('bs_theme'); // 'light' | 'dark' | null(system)
+      const savedTheme = localStorage.getItem('bs_theme');
       const systemDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
       const shouldDark = savedTheme === 'dark' || (!savedTheme && systemDark);
       document.documentElement.classList.toggle('dark', shouldDark);
@@ -770,20 +751,66 @@
     });
     renderShelves();
 
-    // ==================== 智慧拆解系列與集數 + ISBN 自動查詢 ====================
-    function parseSeriesAndVolume(rawTitle) {
-      if (!rawTitle) return { series: '', volume: 1 };
-      // 嘗試匹配末尾集數，例如 "獵人 38"、"獵人 (38)"、"獵人 第38集"、"Vol. 38"
-      const match = rawTitle.match(/^(.*?)[\s\(\[（【]*(?:第|Vol\.?|#)?\s*(\d+(?:\.\d+)?)\s*(?:集|卷|冊|話)?[\)\]）】]*$/i);
-      if (match && match[1].trim()) {
-        return { series: match[1].trim(), volume: parseFloat(match[2]) };
-      }
-      return { series: rawTitle.trim(), volume: 1 };
+    // ==================== 強化版：智慧拆解中文/日文漫畫系列與集數 ====================
+    function normalizeFullWidthNumbers(str) {
+      return str.replace(/[０-９]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0xFEE0))
+                .replace(/．/g, '.');
     }
 
+    function parseSeriesAndVolume(rawTitle) {
+      if (!rawTitle) return { series: '', volume: 1, extraNote: '' };
+      let clean = normalizeFullWidthNumbers(rawTitle).trim();
+      let extraNotes = [];
+
+      // 1. 偵測並剝離結尾的「完 / END / 完結」標記（包含括號內，例如 "(12完)" 或 "38 (完)"）
+      if (/[\s\(\[（【]*(?:完|完結|END)[\)\]）】]*$/i.test(clean)) {
+        extraNotes.push('完結卷');
+        clean = clean.replace(/[\s\(\[（【]*(?:完|完結|END)[\)\]）】]*$/i, '').trim();
+      }
+
+      // 2. 偵測「上 / 中 / 下 / 前編 / 後編 / 後篇」格式（例如：書名 (上)、書名 下）
+      const partMatch = clean.match(/^(.*?)[\s\(\[（【]*(上|中|下|前編|後編|前篇|後篇|前卷|後卷)[\)\]）】]*$/);
+      if (partMatch && partMatch[1].trim()) {
+        const partTag = partMatch[2];
+        const volMap = { '上': 1, '前編': 1, '前篇': 1, '前卷': 1, '中': 2, '下': 2, '後編': 2, '後篇': 2, '後卷': 2 };
+        extraNotes.push(`${partTag}冊`);
+        return {
+          series: partMatch[1].trim(),
+          volume: volMap[partTag] || 1,
+          extraNote: extraNotes.join('・')
+        };
+      }
+
+      // 3. 偵測標準數字集數（支援：書名 (12)、書名 12完、書名 第12集、書名 Vol.12、書名 #12、書名 05）
+      const numMatch = clean.match(/^(.*?)[\s\(\[（【\-–—]*(?:第|Vol\.?|Volume|No\.?|#)?\s*(\d+(?:\.\d+)?)\s*(?:集|卷|冊|話|完|END)?[\)\]）】]*$/i);
+      if (numMatch && numMatch[1].trim()) {
+        if (/\(\d+(?:\.\d+)?\s*(?:完|END)\)|（\d+(?:\.\d+)?\s*(?:完|END)）/i.test(rawTitle) && !extraNotes.includes('完結卷')) {
+          extraNotes.push('完結卷');
+        }
+        return {
+          series: numMatch[1].replace(/[\s\-–—:：]+$/, '').trim(),
+          volume: parseFloat(numMatch[2]),
+          extraNote: extraNotes.join('・')
+        };
+      }
+
+      return { series: clean, volume: 1, extraNote: extraNotes.join('・') };
+    }
+
+    // ==================== ISBN 自動查詢（回傳明確查詢狀態） ====================
     async function fetchBookInfoByISBN(isbn) {
       const cleanIsbn = isbn.replace(/[^0-9Xx]/g, '');
-      let result = { isbn: cleanIsbn, title: '', author: '', cover: '', series: '', volume: 1 };
+      let result = {
+        isbn: cleanIsbn,
+        title: '',
+        author: '',
+        cover: '',
+        series: '',
+        volume: 1,
+        note: '',
+        found: false,
+        source: ''
+      };
 
       // 1. 查詢 Google Books API
       try {
@@ -795,6 +822,10 @@
           result.author = (info.authors || []).join(', ');
           if (info.imageLinks) {
             result.cover = (info.imageLinks.thumbnail || info.imageLinks.smallThumbnail || '').replace('http://', 'https://');
+          }
+          if (result.title) {
+            result.found = true;
+            result.source = 'Google Books';
           }
         }
       } catch (e) { console.warn('Google Books 查詢失敗', e); }
@@ -809,6 +840,10 @@
             if (!result.title) result.title = data2[key].title || '';
             if (!result.author && data2[key].authors) result.author = data2[key].authors.map(a => a.name).join(', ');
             if (!result.cover && data2[key].cover) result.cover = data2[key].cover.medium || data2[key].cover.small || '';
+            if (result.title && !result.found) {
+              result.found = true;
+              result.source = 'Open Library';
+            }
           }
         } catch (e) { console.warn('Open Library 查詢失敗', e); }
       }
@@ -816,6 +851,7 @@
       const parsed = parseSeriesAndVolume(result.title);
       result.series = parsed.series;
       result.volume = parsed.volume;
+      result.note = parsed.extraNote;
       return result;
     }
 
@@ -837,7 +873,6 @@
             lastScannedCode = decodedText;
             lastScanTime = now;
 
-            // 震動回饋
             if (navigator.vibrate) navigator.vibrate(80);
             const continuous = document.getElementById('continuousScanToggle').checked;
             if (!continuous) await stopScanner();
@@ -892,16 +927,18 @@
       const fetched = await fetchBookInfoByISBN(cleanIsbn);
 
       if (isContinuous) {
-        // 連續掃描模式：若已存在則跳警告；若不存在則直接快速入庫
         if (existing.length > 0) {
           alert(`⚠️ 重複提醒！\n你已經買過《${existing[0].series} 第${existing[0].volume}集》囉！`);
+        } else if (!fetched.found) {
+          if (isScanning) await stopScanner();
+          openBookModal(null, fetched, existing, true);
         } else {
           const newBook = {
             id: 'bk_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
-            series: fetched.series || `未命名 (${cleanIsbn})`,
+            series: fetched.series,
             edition: '單行本',
             volume: fetched.volume || 1,
-            title: fetched.title || `ISBN ${cleanIsbn}`,
+            title: fetched.title,
             author: fetched.author || '',
             isbn: cleanIsbn,
             cover: fetched.cover || '',
@@ -911,14 +948,14 @@
             readStatus: 'unread',
             tradeStatus: 'keep',
             tradeNote: '',
-            note: '',
+            note: fetched.note || '',
             createdAt: new Date().toISOString()
           };
           await persistBook(newBook);
           showToast(`✅ 已快速加入：${newBook.series} #${newBook.volume}`);
         }
       } else {
-        openBookModal(null, fetched, existing);
+        openBookModal(null, fetched, existing, true);
       }
     }
 
@@ -928,7 +965,7 @@
       if (!raw) return showToast('請貼上 ISBN 清單');
       const lines = raw.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
       const progress = document.getElementById('batchProgressText');
-      let added = 0, skipped = 0;
+      let added = 0, skipped = 0, notFound = 0;
 
       for (let i = 0; i < lines.length; i++) {
         progress.textContent = `處理中 (${i + 1}/${lines.length})：${lines[i]}`;
@@ -938,9 +975,10 @@
           continue;
         }
         const fetched = await fetchBookInfoByISBN(cleanIsbn);
+        if (!fetched.found) notFound++;
         await persistBook({
           id: 'bk_' + Date.now() + '_' + i,
-          series: fetched.series || `未命名 (${cleanIsbn})`,
+          series: fetched.series || `待補書名 (${cleanIsbn})`,
           edition: '單行本',
           volume: fetched.volume || 1,
           title: fetched.title || `ISBN ${cleanIsbn}`,
@@ -953,25 +991,40 @@
           readStatus: 'unread',
           tradeStatus: 'keep',
           tradeNote: '',
-          note: '',
+          note: fetched.note || '',
           createdAt: new Date().toISOString()
         });
         added++;
       }
-      progress.textContent = `完成！新增 ${added} 冊，略過重複 ${skipped} 冊。`;
+      progress.textContent = `完成！新增 ${added} 冊（其中 ${notFound} 冊查無書名待補），略過重複 ${skipped} 冊。`;
       document.getElementById('batchIsbnInput').value = '';
       showToast(`批次建檔完成：新增 ${added} 冊`);
     });
 
     // ==================== 書籍新增/編輯彈窗邏輯 ====================
     const bookModal = document.getElementById('bookModal');
-    document.getElementById('openManualAddBtn').addEventListener('click', () => openBookModal(null, {}, []));
+    document.getElementById('openManualAddBtn').addEventListener('click', () => openBookModal(null, {}, [], false));
     document.getElementById('closeBookModalBtn').addEventListener('click', () => bookModal.classList.add('hidden'));
 
-    function openBookModal(existingBook = null, prefill = {}, duplicateMatches = []) {
+    function openBookModal(existingBook = null, prefill = {}, duplicateMatches = [], fromApiLookup = false) {
       editingBookId = existingBook ? existingBook.id : null;
       document.getElementById('bookModalTitle').textContent = existingBook ? '編輯書籍資料' : '新增藏書';
       document.getElementById('deleteBookBtn').classList.toggle('hidden', !existingBook);
+
+      // 顯示資料庫查詢結果狀態提示
+      const apiBanner = document.getElementById('apiStatusBanner');
+      if (!existingBook && fromApiLookup && prefill.isbn) {
+        apiBanner.classList.remove('hidden');
+        if (prefill.found) {
+          apiBanner.className = 'p-3 rounded-xl text-xs leading-relaxed bg-emerald-50 dark:bg-emerald-950/70 border border-emerald-300 dark:border-emerald-700 text-emerald-800 dark:text-emerald-200';
+          apiBanner.innerHTML = `✅ 已從 <b>${prefill.source}</b> 自動帶入書目並拆解系列與集數，請確認無誤後儲存。`;
+        } else {
+          apiBanner.className = 'p-3 rounded-xl text-xs leading-relaxed bg-amber-50 dark:bg-amber-950/70 border border-amber-300 dark:border-amber-700 text-amber-900 dark:text-amber-200';
+          apiBanner.innerHTML = `ℹ️ <b>Google Books 與 Open Library 查無此 ISBN（${prefill.isbn}）</b>（台灣代理漫畫與新書常未收錄），請直接手動輸入系列名稱與集數，並可拍書封或搜圖補上封面。`;
+        }
+      } else {
+        apiBanner.classList.add('hidden');
+      }
 
       const data = existingBook || prefill;
       document.getElementById('fSeries').value = data.series || '';
@@ -992,7 +1045,7 @@
       document.getElementById('bookCoverUrlInput').value = coverUrl;
       document.getElementById('bookCoverPreview').src = coverUrl || 'https://placehold.co/120x170/e5dccb/7a6c5d?text=No+Cover';
 
-      // 重複提醒檢查（比對同 ISBN 或同系列+版本+集數）
+      // 重複提醒檢查
       const dupBanner = document.getElementById('duplicateWarningBanner');
       let dups = duplicateMatches;
       if (!existingBook && dups.length === 0 && data.series) {
@@ -1009,7 +1062,6 @@
       bookModal.classList.remove('hidden');
     }
 
-    // 拍書封壓縮轉 Base64 預覽（節省資料庫空間）
     document.getElementById('coverCameraInput').addEventListener('change', (e) => {
       const file = e.target.files[0];
       if (!file) return;
@@ -1081,7 +1133,7 @@
       }
     });
 
-    // ==================== 藏書分層渲染（系列 -> 版本 -> 單冊 & 自動缺冊提示） ====================
+    // ==================== 藏書分層渲染 ====================
     document.getElementById('searchInput').addEventListener('input', (e) => {
       document.getElementById('clearSearchBtn').classList.toggle('hidden', !e.target.value);
       renderLibrary();
@@ -1117,7 +1169,6 @@
     }
 
     function renderLibrary() {
-      // 更新頂部統計
       const physicalCount = books.filter(b => b.format !== 'ebook').length;
       const ebookCount = books.filter(b => b.format === 'ebook').length;
       const readCount = books.filter(b => b.readStatus === 'read').length;
@@ -1131,7 +1182,6 @@
       document.getElementById('statCost').textContent = `$${totalCost.toLocaleString()}`;
       document.getElementById('statForSale').textContent = `待售 ${forSaleCount} 冊`;
 
-      // 依「系列 + 版本」分組
       const query = document.getElementById('searchInput').value.trim().toLowerCase();
       const groups = {};
 
@@ -1215,7 +1265,6 @@
                 ${missingHtml}
               </div>
             </div>
-            <!-- 單冊集數按鈕列（點擊可編輯單冊） -->
             <div class="mt-3 pt-2.5 border-t border-paper-border/60 dark:border-darkPaper-border/60 flex flex-wrap gap-1.5">
               ${volsBadges}
               <button onclick="window._quickAddVol('${g.series.replace(/'/g, "\\'")}', '${g.edition}', ${(g.items[g.items.length - 1]?.volume || 0) + 1})"
@@ -1230,14 +1279,14 @@
 
     window._editBook = (id) => {
       const target = books.find(b => b.id === id);
-      if (target) openBookModal(target);
+      if (target) openBookModal(target, {}, [], false);
     };
 
     window._quickAddVol = (series, edition, nextVol) => {
-      openBookModal(null, { series, edition, volume: nextVol, title: `${series} ${nextVol}` });
+      openBookModal(null, { series, edition, volume: nextVol, title: `${series} ${nextVol}` }, [], false);
     };
 
-    // ==================== 待購清單 ＆ 購書月曆（方案 A + 方案 C） ====================
+    // ==================== 待購清單 ＆ 購書月曆 ====================
     document.getElementById('addWishBtn').addEventListener('click', async () => {
       const series = document.getElementById('wishSeries').value.trim();
       if (!series) return showToast('請輸入系列名稱');
@@ -1257,7 +1306,6 @@
       showToast('已加入待購與發售日曆！');
     });
 
-    // 視圖切換：待購清單 vs 發售月曆
     document.getElementById('viewWishListBtn').addEventListener('click', () => {
       document.getElementById('wishlistContainer').classList.remove('hidden');
       document.getElementById('calendarContainer').classList.add('hidden');
@@ -1272,7 +1320,6 @@
       renderCalendar();
     });
 
-    // 方案 C：一鍵加入 Google 行事曆 URL ＆ 下載 .ics 檔案
     window._openGoogleCal = (id) => {
       const w = wishes.find(x => x.id === id);
       if (!w) return;
@@ -1318,7 +1365,6 @@
       showToast('已移除待購項目');
     };
 
-    // 待購批次轉入藏書
     document.getElementById('batchMoveWishToLibBtn').addEventListener('click', async () => {
       const selected = wishes.filter(w => w.checked);
       if (selected.length === 0) return showToast('請先勾選已買到的待購書籍');
@@ -1364,7 +1410,6 @@
               <div class="text-xs text-paper-muted dark:text-darkPaper-muted mt-0.5">
                 ${w.price ? `預算 $${w.price} · ` : ''}${w.note || '無備註'}
               </div>
-              <!-- 方案 C 雙軌行事曆按鈕 -->
               <div class="flex flex-wrap gap-1.5 mt-2">
                 <button onclick="window._openGoogleCal('${w.id}')" class="text-[11px] px-2 py-1 rounded-lg bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800">
                   + Google 行事曆
@@ -1381,7 +1426,6 @@
       renderCalendar();
     }
 
-    // 方案 A：月曆渲染
     document.getElementById('prevMonthBtn').addEventListener('click', () => {
       calMonth--; if (calMonth < 0) { calMonth = 11; calYear--; } renderCalendar();
     });
@@ -1526,7 +1570,6 @@
         let count = 0;
 
         for (const r of rows) {
-          // 同時相容自訂中文欄位與 BookBuddy 英文欄位 (Title, Series, Volume, Author, ISBN)
           const rawTitle = r['完整書名'] || r['Title'] || '';
           const parsed = parseSeriesAndVolume(rawTitle);
           const series = r['系列名稱'] || r['Series'] || parsed.series || '未分類系列';
@@ -1547,7 +1590,7 @@
             readStatus: r['閱讀狀態'] || 'unread',
             tradeStatus: r['流通狀態'] || 'keep',
             tradeNote: r['售價或借閱備註'] || '',
-            note: String(r['備註'] || r['Notes'] || ''),
+            note: String(r['備註'] || r['Notes'] || parsed.extraNote || ''),
             createdAt: new Date().toISOString()
           });
           count++;
