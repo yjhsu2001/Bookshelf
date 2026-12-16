@@ -1,0 +1,1560 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="theme-color" content="#f7f3eb" media="(prefers-color-scheme: light)" />
+  <meta name="theme-color" content="#181614" media="(prefers-color-scheme: dark)" />
+  <title>我的雲端書櫃 | Bookshelf Cloud</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          colors: {
+            paper: {
+              bg: '#f7f3eb',
+              card: '#fffdf9',
+              border: '#e5dccb',
+              accent: '#8c5a32',
+              accentHover: '#704625',
+              text: '#2c241d',
+              muted: '#7a6c5d'
+            },
+            darkPaper: {
+              bg: '#161412',
+              card: '#221f1c',
+              border: '#36302a',
+              accent: '#d49a6a',
+              accentHover: '#e0ad82',
+              text: '#f2ebe1',
+              muted: '#a39688'
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <!-- Icons (Lucide) -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- Barcode Scanner (html5-qrcode) -->
+  <script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
+  <!-- Excel Import/Export (SheetJS) -->
+  <script src="https://cdn.sheetjs.com/xlsx-0.20.1/package/dist/xlsx.full.min.js"></script>
+  <!-- Share Card Image Generator (html2canvas) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+
+  <style>
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Noto Sans TC", sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+    /* 隱藏捲軸但保留滑動 */
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    /* 掃描框樣式微調 */
+    #reader video { border-radius: 0.75rem; object-fit: cover; }
+  </style>
+</head>
+<body class="bg-paper-bg text-paper-text dark:bg-darkPaper-bg dark:text-darkPaper-text transition-colors duration-200 min-h-screen pb-24">
+
+  <!-- 頂部導覽列 -->
+  <header class="sticky top-0 z-30 bg-paper-card/90 dark:bg-darkPaper-card/90 backdrop-blur border-b border-paper-border dark:border-darkPaper-border px-4 py-3 flex items-center justify-between">
+    <div class="flex items-center gap-2">
+      <div class="w-8 h-8 rounded-lg bg-paper-accent dark:bg-darkPaper-accent text-white dark:text-darkPaper-bg flex items-center justify-center font-bold">
+        <i data-lucide="book-open" class="w-5 h-5"></i>
+      </div>
+      <div>
+        <h1 class="font-bold text-base leading-tight">我的雲端書櫃</h1>
+        <p id="syncStatusText" class="text-[11px] text-paper-muted dark:text-darkPaper-muted">載入中...</p>
+      </div>
+    </div>
+
+    <div class="flex items-center gap-2">
+      <!-- 深淺色切換按鈕 -->
+      <button id="themeToggleBtn" title="切換深淺色（目前跟隨系統/手動）" class="p-2 rounded-full hover:bg-black/5 dark:hover:bg-white/10">
+        <i id="themeIcon" data-lucide="sun-moon" class="w-5 h-5"></i>
+      </button>
+      <!-- 帳號頭像 / 登入按鈕 -->
+      <button id="authModalBtn" class="flex items-center gap-1.5 text-xs font-medium px-2.5 py-1.5 rounded-full border border-paper-border dark:border-darkPaper-border bg-paper-bg dark:bg-darkPaper-bg">
+        <i data-lucide="user" class="w-4 h-4"></i>
+        <span id="userLabel">未登入</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- 主內容區塊 -->
+  <main class="max-w-2xl mx-auto px-4 pt-4">
+
+    <!-- ==================== 分頁 1：藏書總覽 ==================== -->
+    <section id="tab-library" class="tab-content space-y-4">
+      <!-- 統計儀表板 -->
+      <div class="grid grid-cols-3 gap-2.5">
+        <div class="bg-paper-card dark:bg-darkPaper-card border border-paper-border dark:border-darkPaper-border rounded-xl p-3">
+          <div class="text-xs text-paper-muted dark:text-darkPaper-muted">總藏書量</div>
+          <div id="statTotal" class="text-xl font-bold mt-0.5">0 <span class="text-xs font-normal">冊</span></div>
+          <div id="statSeriesCount" class="text-[11px] text-paper-muted dark:text-darkPaper-muted mt-0.5">0 個系列</div>
+        </div>
+        <div class="bg-paper-card dark:bg-darkPaper-card border border-paper-border dark:border-darkPaper-border rounded-xl p-3">
+          <div class="text-xs text-paper-muted dark:text-darkPaper-muted">紙本 / 電子</div>
+          <div class="text-sm font-bold mt-1">
+            <span id="statPhysical">0</span> 紙 / <span id="statEbook">0</span> 電
+          </div>
+          <div id="statReadProgress" class="text-[11px] text-emerald-600 dark:text-emerald-400 mt-1">已讀 0 冊</div>
+        </div>
+        <div class="bg-paper-card dark:bg-darkPaper-card border border-paper-border dark:border-darkPaper-border rounded-xl p-3">
+          <div class="text-xs text-paper-muted dark:text-darkPaper-muted">累計花費</div>
+          <div id="statCost" class="text-lg font-bold mt-0.5">$0</div>
+          <div id="statForSale" class="text-[11px] text-amber-600 dark:text-amber-400 mt-0.5">待售 0 冊</div>
+        </div>
+      </div>
+
+      <!-- 搜尋與篩選列 -->
+      <div class="space-y-2">
+        <div class="relative">
+          <i data-lucide="search" class="w-4 h-4 absolute left-3 top-3 text-paper-muted dark:text-darkPaper-muted"></i>
+          <input id="searchInput" type="text" placeholder="搜尋系列名、書名、作者、ISBN（逛書店快速查）..."
+            class="w-full pl-9 pr-8 py-2.5 text-sm rounded-xl bg-paper-card dark:bg-darkPaper-card border border-paper-border dark:border-darkPaper-border focus:outline-none focus:ring-2 focus:ring-paper-accent dark:focus:ring-darkPaper-accent" />
+          <button id="clearSearchBtn" class="hidden absolute right-2.5 top-2.5 text-paper-muted">
+            <i data-lucide="x-circle" class="w-4 h-4"></i>
+          </button>
+        </div>
+
+        <!-- 篩選膠囊按鈕 -->
+        <div class="flex gap-2 overflow-x-auto no-scrollbar pb-1 text-xs">
+          <button data-filter="all" class="filter-chip active px-3 py-1.5 rounded-full font-medium bg-paper-accent text-white dark:bg-darkPaper-accent dark:text-darkPaper-bg shrink-0">全部系列</button>
+          <button data-filter="missing" class="filter-chip px-3 py-1.5 rounded-full font-medium bg-paper-card dark:bg-darkPaper-card border border-paper-border dark:border-darkPaper-border shrink-0">⚠️ 有缺冊</button>
+          <button data-filter="physical" class="filter-chip px-3 py-1.5 rounded-full font-medium bg-paper-card dark:bg-darkPaper-card border border-paper-border dark:border-darkPaper-border shrink-0">📚 僅紙本</button>
+          <button data-filter="ebook" class="filter-chip px-3 py-1.5 rounded-full font-medium bg-paper-card dark:bg-darkPaper-card border border-paper-border dark:border-darkPaper-border shrink-0">📱 僅電子書</button>
+          <button data-filter="forsale" class="filter-chip px-3 py-1.5 rounded-full font-medium bg-paper-card dark:bg-darkPaper-card border border-paper-border dark:border-darkPaper-border shrink-0">🏷️ 二手待售</button>
+          <button data-filter="lent" class="filter-chip px-3 py-1.5 rounded-full font-medium bg-paper-card dark:bg-darkPaper-card border border-paper-border dark:border-darkPaper-border shrink-0">🤝 出借中</button>
+        </div>
+      </div>
+
+      <!-- 系列分層列表容器 -->
+      <div id="seriesListContainer" class="space-y-3">
+        <!-- 動態渲染系列卡片 -->
+      </div>
+    </section>
+
+    <!-- ==================== 分頁 2：掃描與建檔 ==================== -->
+    <section id="tab-scan" class="tab-content hidden space-y-4">
+      <div class="bg-paper-card dark:bg-darkPaper-card border border-paper-border dark:border-darkPaper-border rounded-2xl p-4 space-y-3">
+        <div class="flex items-center justify-between">
+          <h2 class="font-bold text-base flex items-center gap-1.5">
+            <i data-lucide="scan-barcode" class="w-5 h-5 text-paper-accent dark:text-darkPaper-accent"></i>
+            ISBN 條碼掃描器
+          </h2>
+          <div class="flex items-center gap-2">
+            <label class="flex items-center gap-1 text-xs cursor-pointer select-none">
+              <input id="continuousScanToggle" type="checkbox" class="rounded accent-amber-700" />
+              <span>連續掃描</span>
+            </label>
+            <button id="torchBtn" class="hidden px-2.5 py-1 text-xs rounded-lg border border-paper-border dark:border-darkPaper-border flex items-center gap-1">
+              <i data-lucide="flashlight" class="w-3.5 h-3.5"></i> 補光
+            </button>
+          </div>
+        </div>
+
+        <!-- 相機畫面區域 -->
+        <div id="reader" class="w-full overflow-hidden rounded-xl bg-black/90 min-h-[220px] flex items-center justify-center text-white text-xs">
+          點擊下方按鈕啟動相機掃描書背條碼
+        </div>
+
+        <div class="grid grid-cols-2 gap-2">
+          <button id="startScanBtn" class="py-2.5 px-3 rounded-xl bg-paper-accent dark:bg-darkPaper-accent text-white dark:text-darkPaper-bg font-medium text-sm flex items-center justify-center gap-1.5">
+            <i data-lucide="camera" class="w-4 h-4"></i> 開啟相機掃描
+          </button>
+          <button id="stopScanBtn" class="hidden py-2.5 px-3 rounded-xl bg-rose-600 text-white font-medium text-sm flex items-center justify-center gap-1.5">
+            <i data-lucide="camera-off" class="w-4 h-4"></i> 停止掃描
+          </button>
+          <button id="openManualAddBtn" class="py-2.5 px-3 rounded-xl border border-paper-border dark:border-darkPaper-border font-medium text-sm flex items-center justify-center gap-1.5">
+            <i data-lucide="edit-3" class="w-4 h-4"></i> 手動建檔（無條碼）
+          </button>
+        </div>
+
+        <!-- 手動輸入 ISBN 查詢 -->
+        <div class="pt-2 border-t border-paper-border dark:border-darkPaper-border">
+          <label class="text-xs text-paper-muted dark:text-darkPaper-muted block mb-1">反光掃不到？直接輸入 10 或 13 碼 ISBN：</label>
+          <div class="flex gap-2">
+            <input id="manualIsbnInput" type="text" inputmode="numeric" placeholder="例如：9789862378762"
+              class="flex-1 px-3 py-2 text-sm rounded-xl bg-paper-bg dark:bg-darkPaper-bg border border-paper-border dark:border-darkPaper-border" />
+            <button id="lookupIsbnBtn" class="px-4 py-2 rounded-xl bg-paper-accent dark:bg-darkPaper-accent text-white dark:text-darkPaper-bg text-sm font-medium">
+              查詢
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- 批次 ISBN 輸入區塊 -->
+      <div class="bg-paper-card dark:bg-darkPaper-card border border-paper-border dark:border-darkPaper-border rounded-2xl p-4 space-y-2.5">
+        <h3 class="font-bold text-sm flex items-center gap-1.5">
+          <i data-lucide="list-plus" class="w-4 h-4 text-paper-accent dark:text-darkPaper-accent"></i>
+          批次 ISBN 建檔（每行一組 ISBN）
+        </h3>
+        <textarea id="batchIsbnInput" rows="3" placeholder="9789861000001&#10;9789861000002&#10;9789861000003"
+          class="w-full p-2.5 text-sm rounded-xl bg-paper-bg dark:bg-darkPaper-bg border border-paper-border dark:border-darkPaper-border"></textarea>
+        <div class="flex items-center justify-between">
+          <span id="batchProgressText" class="text-xs text-paper-muted dark:text-darkPaper-muted">支援一次貼上多組條碼自動查詢入庫</span>
+          <button id="runBatchIsbnBtn" class="px-4 py-2 rounded-xl bg-paper-accent dark:bg-darkPaper-accent text-white dark:text-darkPaper-bg text-xs font-medium">
+            開始批次建檔
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== 分頁 3：待購清單與購書日曆（方案A + 方案C） ==================== -->
+    <section id="tab-wishlist" class="tab-content hidden space-y-4">
+      <!-- 新增待購 / 追蹤新書發售表單 -->
+      <div class="bg-paper-card dark:bg-darkPaper-card border border-paper-border dark:border-darkPaper-border rounded-2xl p-4 space-y-3">
+        <h2 class="font-bold text-base flex items-center gap-1.5">
+          <i data-lucide="calendar-heart" class="w-5 h-5 text-paper-accent dark:text-darkPaper-accent"></i>
+          待購清單 ＆ 新書發售日曆
+        </h2>
+        <div class="grid grid-cols-2 gap-2">
+          <input id="wishSeries" type="text" placeholder="系列名稱（如：獵人）" class="px-3 py-2 text-sm rounded-xl bg-paper-bg dark:bg-darkPaper-bg border border-paper-border dark:border-darkPaper-border" />
+          <input id="wishVol" type="text" placeholder="集數/版本（如：第39集）" class="px-3 py-2 text-sm rounded-xl bg-paper-bg dark:bg-darkPaper-bg border border-paper-border dark:border-darkPaper-border" />
+          <input id="wishDate" type="date" class="px-3 py-2 text-sm rounded-xl bg-paper-bg dark:bg-darkPaper-bg border border-paper-border dark:border-darkPaper-border" />
+          <input id="wishPrice" type="number" placeholder="預算價格（選填）" class="px-3 py-2 text-sm rounded-xl bg-paper-bg dark:bg-darkPaper-bg border border-paper-border dark:border-darkPaper-border" />
+        </div>
+        <div class="flex gap-2">
+          <input id="wishNote" type="text" placeholder="備註（如：首刷限定版、Animate特典）" class="flex-1 px-3 py-2 text-sm rounded-xl bg-paper-bg dark:bg-darkPaper-bg border border-paper-border dark:border-darkPaper-border" />
+          <button id="addWishBtn" class="px-4 py-2 rounded-xl bg-paper-accent dark:bg-darkPaper-accent text-white dark:text-darkPaper-bg text-sm font-medium shrink-0">
+            加入清單
+          </button>
+        </div>
+      </div>
+
+      <!-- 視圖切換：待購清單 vs. 月曆時間軸 -->
+      <div class="flex items-center justify-between">
+        <div class="flex gap-2 text-xs">
+          <button id="viewWishListBtn" class="px-3 py-1.5 rounded-lg font-medium bg-paper-accent text-white dark:bg-darkPaper-accent dark:text-darkPaper-bg">待購清單</button>
+          <button id="viewCalendarBtn" class="px-3 py-1.5 rounded-lg font-medium bg-paper-card dark:bg-darkPaper-card border border-paper-border dark:border-darkPaper-border">發售月曆</button>
+        </div>
+        <button id="batchMoveWishToLibBtn" class="text-xs px-3 py-1.5 rounded-lg bg-emerald-600 text-white font-medium">
+          ✓ 已勾選轉入藏書
+        </button>
+      </div>
+
+      <!-- 待購列表區 -->
+      <div id="wishlistContainer" class="space-y-2.5"></div>
+
+      <!-- 月曆視圖區（方案 A） -->
+      <div id="calendarContainer" class="hidden bg-paper-card dark:bg-darkPaper-card border border-paper-border dark:border-darkPaper-border rounded-2xl p-4 space-y-3">
+        <div class="flex items-center justify-between">
+          <button id="prevMonthBtn" class="p-1.5 rounded-lg hover:bg-black/5 dark:hover:bg-white/10"><i data-lucide="chevron-left" class="w-4 h-4"></i></button>
+          <span id="calendarMonthLabel" class="font-bold text-sm">2026年 12月</span>
+          <button id="nextMonthBtn" class="p-1.5 rounded-lg hover:bg-black/5 dark:hover:bg-white/10"><i data-lucide="chevron-right" class="w-4 h-4"></i></button>
+        </div>
+        <div class="grid grid-cols-7 text-center text-[11px] text-paper-muted dark:text-darkPaper-muted font-medium">
+          <div>日</div><div>一</div><div>二</div><div>三</div><div>四</div><div>五</div><div>六</div>
+        </div>
+        <div id="calendarGrid" class="grid grid-cols-7 gap-1 text-center text-xs"></div>
+        <div id="calendarDayEvents" class="pt-2 border-t border-paper-border dark:border-darkPaper-border space-y-2 text-xs"></div>
+      </div>
+    </section>
+
+    <!-- ==================== 分頁 4：分享卡、Excel 匯入匯出與設定 ==================== -->
+    <section id="tab-tools" class="tab-content hidden space-y-4">
+      <!-- 1. 一鍵生成收藏分享卡 / 二手售書圖 -->
+      <div class="bg-paper-card dark:bg-darkPaper-card border border-paper-border dark:border-darkPaper-border rounded-2xl p-4 space-y-3">
+        <h2 class="font-bold text-base flex items-center gap-1.5">
+          <i data-lucide="image" class="w-5 h-5 text-paper-accent dark:text-darkPaper-accent"></i>
+          分享卡 ＆ 二手售書清單圖片
+        </h2>
+        <div class="grid grid-cols-2 gap-2">
+          <button id="genCollectionCardBtn" class="py-2.5 px-3 rounded-xl bg-paper-accent dark:bg-darkPaper-accent text-white dark:text-darkPaper-bg text-xs font-medium flex items-center justify-center gap-1.5">
+            <i data-lucide="sparkles" class="w-4 h-4"></i> 產生收藏統計卡
+          </button>
+          <button id="genForSaleCardBtn" class="py-2.5 px-3 rounded-xl border border-paper-border dark:border-darkPaper-border text-xs font-medium flex items-center justify-center gap-1.5">
+            <i data-lucide="tag" class="w-4 h-4"></i> 產生二手售書圖
+          </button>
+        </div>
+
+        <!-- 預覽與下載區 -->
+        <div id="shareCardPreviewWrapper" class="hidden space-y-2 pt-2">
+          <div id="shareCardCanvasTarget" class="p-5 rounded-2xl bg-gradient-to-br from-[#f5ebe0] to-[#e3d5ca] text-[#2c241d] shadow-md">
+            <!-- 動態產生分享卡內容 -->
+          </div>
+          <button id="downloadShareCardBtn" class="w-full py-2.5 rounded-xl bg-emerald-600 text-white text-sm font-medium flex items-center justify-center gap-1.5">
+            <i data-lucide="download" class="w-4 h-4"></i> 下載 PNG 圖片分享
+          </button>
+        </div>
+      </div>
+
+      <!-- 2. Excel / CSV 不限次數匯入匯出 -->
+      <div class="bg-paper-card dark:bg-darkPaper-card border border-paper-border dark:border-darkPaper-border rounded-2xl p-4 space-y-3">
+        <h2 class="font-bold text-base flex items-center gap-1.5">
+          <i data-lucide="file-spreadsheet" class="w-5 h-5 text-paper-accent dark:text-darkPaper-accent"></i>
+          Excel 藏書匯出 ＆ 匯入（支援 BookBuddy 格式）
+        </h2>
+        <div class="grid grid-cols-2 gap-2">
+          <button id="exportExcelBtn" class="py-2.5 px-3 rounded-xl border border-paper-border dark:border-darkPaper-border text-xs font-medium flex items-center justify-center gap-1.5">
+            <i data-lucide="upload" class="w-4 h-4"></i> 匯出完整 Excel (.xlsx)
+          </button>
+          <label class="py-2.5 px-3 rounded-xl border border-paper-border dark:border-darkPaper-border text-xs font-medium flex items-center justify-center gap-1.5 cursor-pointer">
+            <i data-lucide="download" class="w-4 h-4"></i> 匯入 Excel / CSV
+            <input id="importExcelInput" type="file" accept=".xlsx,.xls,.csv" class="hidden" />
+          </label>
+        </div>
+        <p class="text-[11px] text-paper-muted dark:text-darkPaper-muted">
+          Excel 欄位支援：系列名稱、版本、集數、書名、作者、ISBN、形式（紙本/電子書）、價格、書架分類、閱讀狀態、出售狀態、備註。
+        </p>
+      </div>
+
+      <!-- 3. 自訂書架分類管理 -->
+      <div class="bg-paper-card dark:bg-darkPaper-card border border-paper-border dark:border-darkPaper-border rounded-2xl p-4 space-y-2.5">
+        <h2 class="font-bold text-base flex items-center gap-1.5">
+          <i data-lucide="folder-kanban" class="w-5 h-5 text-paper-accent dark:text-darkPaper-accent"></i>
+          書架分類標籤
+        </h2>
+        <div id="shelfTagsList" class="flex flex-wrap gap-1.5"></div>
+        <div class="flex gap-2">
+          <input id="newShelfInput" type="text" placeholder="新增書架（如：漫畫櫃A、專業營養書）" class="flex-1 px-3 py-1.5 text-xs rounded-xl bg-paper-bg dark:bg-darkPaper-bg border border-paper-border dark:border-darkPaper-border" />
+          <button id="addShelfBtn" class="px-3 py-1.5 rounded-xl bg-paper-accent dark:bg-darkPaper-accent text-white dark:text-darkPaper-bg text-xs font-medium">新增</button>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- 底部導覽列 -->
+  <nav class="fixed bottom-0 inset-x-0 z-30 bg-paper-card/95 dark:bg-darkPaper-card/95 backdrop-blur border-t border-paper-border dark:border-darkPaper-border px-2 py-1.5">
+    <div class="max-w-2xl mx-auto grid grid-cols-4 gap-1 text-[11px]">
+      <button data-tab="library" class="nav-btn active flex flex-col items-center py-1 text-paper-accent dark:text-darkPaper-accent font-bold">
+        <i data-lucide="library" class="w-5 h-5 mb-0.5"></i>
+        <span>我的書櫃</span>
+      </button>
+      <button data-tab="scan" class="nav-btn flex flex-col items-center py-1 text-paper-muted dark:text-darkPaper-muted">
+        <i data-lucide="scan-line" class="w-5 h-5 mb-0.5"></i>
+        <span>掃描建檔</span>
+      </button>
+      <button data-tab="wishlist" class="nav-btn flex flex-col items-center py-1 text-paper-muted dark:text-darkPaper-muted">
+        <i data-lucide="calendar-check" class="w-5 h-5 mb-0.5"></i>
+        <span>待購/日曆</span>
+      </button>
+      <button data-tab="tools" class="nav-btn flex flex-col items-center py-1 text-paper-muted dark:text-darkPaper-muted">
+        <i data-lucide="sliders-horizontal" class="w-5 h-5 mb-0.5"></i>
+        <span>分享/匯出</span>
+      </button>
+    </div>
+  </nav>
+
+  <!-- ==================== 彈窗 1：新增 / 編輯書籍詳情 ==================== -->
+  <div id="bookModal" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-paper-card dark:bg-darkPaper-card w-full max-w-lg rounded-t-3xl sm:rounded-2xl p-5 max-h-[90vh] overflow-y-auto space-y-3 border border-paper-border dark:border-darkPaper-border">
+      <div class="flex items-center justify-between">
+        <h3 id="bookModalTitle" class="font-bold text-base">確認書籍資料</h3>
+        <button id="closeBookModalBtn" class="p-1 rounded-full hover:bg-black/10"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+
+      <!-- 重複購買警告橫幅 -->
+      <div id="duplicateWarningBanner" class="hidden p-3 rounded-xl bg-rose-100 dark:bg-rose-950/80 border border-rose-400 text-rose-800 dark:text-rose-200 text-xs space-y-1">
+        <div class="font-bold flex items-center gap-1 text-sm">
+          <i data-lucide="alert-triangle" class="w-4 h-4"></i> ⚠️ 注意！你的書櫃裡已經有這本書了！
+        </div>
+        <div id="duplicateDetailText"></div>
+      </div>
+
+      <!-- 封面預覽與拍照/網址補齊 -->
+      <div class="flex gap-3 items-center bg-paper-bg dark:bg-darkPaper-bg p-3 rounded-xl border border-paper-border dark:border-darkPaper-border">
+        <img id="bookCoverPreview" src="https://placehold.co/120x170/e5dccb/7a6c5d?text=No+Cover" alt="封面" class="w-16 h-24 object-cover rounded-lg shadow shrink-0 bg-white" />
+        <div class="flex-1 space-y-2 text-xs">
+          <div class="flex flex-wrap gap-1.5">
+            <label class="px-2.5 py-1.5 rounded-lg bg-paper-accent dark:bg-darkPaper-accent text-white dark:text-darkPaper-bg cursor-pointer flex items-center gap-1">
+              <i data-lucide="camera" class="w-3.5 h-3.5"></i> 拍書封/選圖
+              <input id="coverCameraInput" type="file" accept="image/*" capture="environment" class="hidden" />
+            </label>
+            <button id="googleImgSearchBtn" type="button" class="px-2.5 py-1.5 rounded-lg border border-paper-border dark:border-darkPaper-border flex items-center gap-1">
+              <i data-lucide="search" class="w-3.5 h-3.5"></i> 搜封面圖
+            </button>
+          </div>
+          <input id="bookCoverUrlInput" type="url" placeholder="或貼上封面圖片網址..." class="w-full px-2.5 py-1.5 rounded-lg bg-paper-card dark:bg-darkPaper-card border border-paper-border dark:border-darkPaper-border text-xs" />
+        </div>
+      </div>
+
+      <!-- 表單欄位 -->
+      <div class="grid grid-cols-2 gap-2.5 text-sm">
+        <div class="col-span-2">
+          <label class="text-xs text-paper-muted dark:text-darkPaper-muted">作品系列名稱 *</label>
+          <input id="fSeries" type="text" placeholder="例如：HUNTER×HUNTER 獵人" class="w-full mt-0.5 px-3 py-2 rounded-xl bg-paper-bg dark:bg-darkPaper-bg border border-paper-border dark:border-darkPaper-border" />
+        </div>
+        <div>
+          <label class="text-xs text-paper-muted dark:text-darkPaper-muted">版本分類</label>
+          <select id="fEdition" class="w-full mt-0.5 px-3 py-2 rounded-xl bg-paper-bg dark:bg-darkPaper-bg border border-paper-border dark:border-darkPaper-border">
+            <option value="單行本">單行本</option>
+            <option value="愛藏版">愛藏版</option>
+            <option value="完全版">完全版</option>
+            <option value="文庫版">文庫版</option>
+            <option value="新裝版">新裝版</option>
+            <option value="特裝/限定版">特裝/限定版</option>
+            <option value="外傳/公式書">外傳/公式書</option>
+            <option value="單冊書籍">單冊書籍</option>
+          </select>
+        </div>
+        <div>
+          <label class="text-xs text-paper-muted dark:text-darkPaper-muted">集數（數字，單冊填 1）</label>
+          <input id="fVolume" type="number" step="0.5" value="1" class="w-full mt-0.5 px-3 py-2 rounded-xl bg-paper-bg dark:bg-darkPaper-bg border border-paper-border dark:border-darkPaper-border" />
+        </div>
+        <div class="col-span-2">
+          <label class="text-xs text-paper-muted dark:text-darkPaper-muted">完整單冊書名</label>
+          <input id="fTitle" type="text" placeholder="自動帶入或手動輸入" class="w-full mt-0.5 px-3 py-2 rounded-xl bg-paper-bg dark:bg-darkPaper-bg border border-paper-border dark:border-darkPaper-border" />
+        </div>
+        <div>
+          <label class="text-xs text-paper-muted dark:text-darkPaper-muted">作者</label>
+          <input id="fAuthor" type="text" class="w-full mt-0.5 px-3 py-2 rounded-xl bg-paper-bg dark:bg-darkPaper-bg border border-paper-border dark:border-darkPaper-border" />
+        </div>
+        <div>
+          <label class="text-xs text-paper-muted dark:text-darkPaper-muted">ISBN 條碼</label>
+          <input id="fIsbn" type="text" class="w-full mt-0.5 px-3 py-2 rounded-xl bg-paper-bg dark:bg-darkPaper-bg border border-paper-border dark:border-darkPaper-border" />
+        </div>
+        <div>
+          <label class="text-xs text-paper-muted dark:text-darkPaper-muted">收藏形式</label>
+          <select id="fFormat" class="w-full mt-0.5 px-3 py-2 rounded-xl bg-paper-bg dark:bg-darkPaper-bg border border-paper-border dark:border-darkPaper-border">
+            <option value="physical">📚 紙本書</option>
+            <option value="ebook">📱 電子書</option>
+          </select>
+        </div>
+        <div>
+          <label class="text-xs text-paper-muted dark:text-darkPaper-muted">購入價格 (NT$)</label>
+          <input id="fPrice" type="number" value="0" class="w-full mt-0.5 px-3 py-2 rounded-xl bg-paper-bg dark:bg-darkPaper-bg border border-paper-border dark:border-darkPaper-border" />
+        </div>
+        <div>
+          <label class="text-xs text-paper-muted dark:text-darkPaper-muted">書架分類</label>
+          <select id="fShelf" class="w-full mt-0.5 px-3 py-2 rounded-xl bg-paper-bg dark:bg-darkPaper-bg border border-paper-border dark:border-darkPaper-border"></select>
+        </div>
+        <div>
+          <label class="text-xs text-paper-muted dark:text-darkPaper-muted">閱讀狀態</label>
+          <select id="fReadStatus" class="w-full mt-0.5 px-3 py-2 rounded-xl bg-paper-bg dark:bg-darkPaper-bg border border-paper-border dark:border-darkPaper-border">
+            <option value="unread">未讀</option>
+            <option value="reading">閱讀中</option>
+            <option value="read">已讀完</option>
+          </select>
+        </div>
+        <div>
+          <label class="text-xs text-paper-muted dark:text-darkPaper-muted">二手販售 / 借閱狀態</label>
+          <select id="fTradeStatus" class="w-full mt-0.5 px-3 py-2 rounded-xl bg-paper-bg dark:bg-darkPaper-bg border border-paper-border dark:border-darkPaper-border">
+            <option value="keep">自留收藏</option>
+            <option value="forsale">🏷️ 待售中</option>
+            <option value="sold">💰 已售出</option>
+            <option value="lent">🤝 出借中</option>
+          </select>
+        </div>
+        <div>
+          <label class="text-xs text-paper-muted dark:text-darkPaper-muted">預計售價 / 借閱對象</label>
+          <input id="fTradeNote" type="text" placeholder="如：$80 或 借給小明" class="w-full mt-0.5 px-3 py-2 rounded-xl bg-paper-bg dark:bg-darkPaper-bg border border-paper-border dark:border-darkPaper-border" />
+        </div>
+        <div class="col-span-2">
+          <label class="text-xs text-paper-muted dark:text-darkPaper-muted">備註（首刷禮、書況等）</label>
+          <input id="fNote" type="text" class="w-full mt-0.5 px-3 py-2 rounded-xl bg-paper-bg dark:bg-darkPaper-bg border border-paper-border dark:border-darkPaper-border" />
+        </div>
+      </div>
+
+      <div class="flex gap-2 pt-2">
+        <button id="deleteBookBtn" class="hidden px-4 py-2.5 rounded-xl bg-rose-600 text-white text-sm font-medium">刪除</button>
+        <button id="saveBookBtn" class="flex-1 py-2.5 rounded-xl bg-paper-accent dark:bg-darkPaper-accent text-white dark:text-darkPaper-bg text-sm font-bold">
+          儲存至雲端書櫃
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== 彈窗 2：帳號登入與雲端同步 ==================== -->
+  <div id="authModal" class="hidden fixed inset-0 z-50 bg-black/60 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-paper-card dark:bg-darkPaper-card w-full max-w-sm rounded-2xl p-5 space-y-4 border border-paper-border dark:border-darkPaper-border">
+      <div class="flex items-center justify-between">
+        <h3 class="font-bold text-base">雲端書櫃帳號</h3>
+        <button id="closeAuthModalBtn" class="p-1 rounded-full hover:bg-black/10"><i data-lucide="x" class="w-5 h-5"></i></button>
+      </div>
+
+      <div id="loggedOutView" class="space-y-3">
+        <p class="text-xs text-paper-muted dark:text-darkPaper-muted">
+          登入後，你的所有藏書、缺冊進度與待購清單都會自動同步到雲端，換手機或分享給朋友各自登入都能永久保存！
+        </p>
+        <button id="googleLoginBtn" class="w-full py-2.5 px-4 rounded-xl bg-white text-gray-800 border border-gray-300 font-medium text-sm flex items-center justify-center gap-2 shadow-sm">
+          <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" class="w-4 h-4" alt="Google" />
+          使用 Google 帳號一鍵登入
+        </button>
+
+        <div class="relative flex py-1 items-center">
+          <div class="flex-grow border-t border-paper-border dark:border-darkPaper-border"></div>
+          <span class="flex-shrink mx-2 text-[11px] text-paper-muted">或使用 Email 登入 / 註冊</span>
+          <div class="flex-grow border-t border-paper-border dark:border-darkPaper-border"></div>
+        </div>
+
+        <input id="authEmail" type="email" placeholder="Email 信箱" class="w-full px-3 py-2 text-sm rounded-xl bg-paper-bg dark:bg-darkPaper-bg border border-paper-border dark:border-darkPaper-border" />
+        <input id="authPassword" type="password" placeholder="密碼（至少 6 碼）" class="w-full px-3 py-2 text-sm rounded-xl bg-paper-bg dark:bg-darkPaper-bg border border-paper-border dark:border-darkPaper-border" />
+        <div class="grid grid-cols-2 gap-2">
+          <button id="emailLoginBtn" class="py-2 rounded-xl bg-paper-accent dark:bg-darkPaper-accent text-white dark:text-darkPaper-bg text-xs font-bold">登入</button>
+          <button id="emailSignupBtn" class="py-2 rounded-xl border border-paper-border dark:border-darkPaper-border text-xs font-medium">註冊新帳號</button>
+        </div>
+      </div>
+
+      <div id="loggedInView" class="hidden space-y-3 text-center">
+        <div class="w-12 h-12 rounded-full bg-paper-accent/20 text-paper-accent dark:text-darkPaper-accent mx-auto flex items-center justify-center font-bold text-lg">
+          <i data-lucide="check-circle-2" class="w-7 h-7"></i>
+        </div>
+        <div>
+          <div id="profileEmail" class="font-bold text-sm"></div>
+          <div class="text-xs text-emerald-600 dark:text-emerald-400 mt-0.5">雲端資料庫即時同步中</div>
+        </div>
+        <button id="logoutBtn" class="w-full py-2 rounded-xl border border-rose-400 text-rose-600 text-xs font-medium">登出帳號</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast 提示訊息 -->
+  <div id="toast" class="fixed top-16 left-1/2 -translate-x-1/2 z-50 hidden px-4 py-2 rounded-full bg-gray-900/90 text-white text-xs shadow-lg transition-opacity"></div>
+
+  <!-- ==================== 應用程式邏輯（Firebase + 完整功能） ==================== -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import {
+      getAuth, GoogleAuthProvider, signInWithPopup,
+      signInWithEmailAndPassword, createUserWithEmailAndPassword,
+      signOut, onAuthStateChanged
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+    import {
+      getFirestore, collection, doc, setDoc, deleteDoc, onSnapshot, writeBatch
+    } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+
+    // =========================================================================
+    // 【重要設定區】請將你在 Firebase 控制台複製的 firebaseConfig 貼在下方替換
+    // =========================================================================
+    const firebaseConfig = {
+      apiKey: "AIzaSyBY1ZuZXAs7f8tlefF4x6VJqdAoLnQgx5M",
+      authDomain: "bookshelf-24f51.firebaseapp.com",
+      projectId: "bookshelf-24f51",
+      storageBucket: "bookshelf-24f51.firebasestorage.app",
+      messagingSenderId: "1080918466442",
+      appId: "1:1080918466442:web:dc69e1c4db8716111bf273"
+    };
+
+    const isFirebaseConfigured = firebaseConfig.apiKey && firebaseConfig.apiKey !== "YOUR_API_KEY";
+    let auth = null, db = null, currentUser = null;
+    let unsubscribeBooks = null, unsubscribeWishes = null;
+
+    if (isFirebaseConfigured) {
+      const app = initializeApp(firebaseConfig);
+      auth = getAuth(app);
+      db = getFirestore(app);
+    }
+
+    // ==================== 全域狀態 ====================
+    let books = [];
+    let wishes = [];
+    let shelves = JSON.parse(localStorage.getItem('bs_shelves') || '["預設書櫃","漫畫","小說","專業書籍"]');
+    let currentFilter = 'all';
+    let editingBookId = null;
+    let html5QrCode = null;
+    let isScanning = false;
+    let torchOn = false;
+    let lastScannedCode = '';
+    let lastScanTime = 0;
+    let calYear = new Date().getFullYear();
+    let calMonth = new Date().getMonth();
+
+    // ==================== 初始化 Lucide 圖示與深淺色主題 ====================
+    lucide.createIcons();
+
+    function applyTheme() {
+      const savedTheme = localStorage.getItem('bs_theme'); // 'light' | 'dark' | null(system)
+      const systemDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+      const shouldDark = savedTheme === 'dark' || (!savedTheme && systemDark);
+      document.documentElement.classList.toggle('dark', shouldDark);
+    }
+    applyTheme();
+    window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', applyTheme);
+
+    document.getElementById('themeToggleBtn').addEventListener('click', () => {
+      const isDark = document.documentElement.classList.contains('dark');
+      const next = isDark ? 'light' : 'dark';
+      localStorage.setItem('bs_theme', next);
+      applyTheme();
+      showToast(next === 'dark' ? '已切換至深色模式' : '已切換至淺色模式');
+    });
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.classList.remove('hidden');
+      clearTimeout(t._timer);
+      t._timer = setTimeout(() => t.classList.add('hidden'), 2600);
+    }
+
+    // ==================== 分頁切換 ====================
+    document.querySelectorAll('.nav-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const target = btn.dataset.tab;
+        document.querySelectorAll('.tab-content').forEach(sec => sec.classList.add('hidden'));
+        document.getElementById(`tab-${target}`).classList.remove('hidden');
+
+        document.querySelectorAll('.nav-btn').forEach(b => {
+          b.classList.remove('active', 'text-paper-accent', 'dark:text-darkPaper-accent', 'font-bold');
+          b.classList.add('text-paper-muted', 'dark:text-darkPaper-muted');
+        });
+        btn.classList.add('active', 'text-paper-accent', 'dark:text-darkPaper-accent', 'font-bold');
+        btn.classList.remove('text-paper-muted', 'dark:text-darkPaper-muted');
+
+        if (target !== 'scan' && isScanning) stopScanner();
+        if (target === 'wishlist') renderWishlistAndCalendar();
+      });
+    });
+
+    // ==================== Firebase 登入與資料同步 ====================
+    const authModal = document.getElementById('authModal');
+    document.getElementById('authModalBtn').addEventListener('click', () => authModal.classList.remove('hidden'));
+    document.getElementById('closeAuthModalBtn').addEventListener('click', () => authModal.classList.add('hidden'));
+
+    if (!isFirebaseConfigured) {
+      document.getElementById('syncStatusText').textContent = '本機測試模式（尚未綁定 Firebase）';
+      document.getElementById('userLabel').textContent = '本機模式';
+      loadLocalFallback();
+    } else {
+      onAuthStateChanged(auth, (user) => {
+        currentUser = user;
+        if (user) {
+          document.getElementById('userLabel').textContent = user.displayName || user.email.split('@')[0];
+          document.getElementById('syncStatusText').textContent = '☁️ 雲端即時同步已連線';
+          document.getElementById('loggedOutView').classList.add('hidden');
+          document.getElementById('loggedInView').classList.remove('hidden');
+          document.getElementById('profileEmail').textContent = user.email;
+          subscribeUserData(user.uid);
+        } else {
+          document.getElementById('userLabel').textContent = '登入同步';
+          document.getElementById('syncStatusText').textContent = '尚未登入（目前顯示本機暫存）';
+          document.getElementById('loggedOutView').classList.remove('hidden');
+          document.getElementById('loggedInView').classList.add('hidden');
+          if (unsubscribeBooks) unsubscribeBooks();
+          if (unsubscribeWishes) unsubscribeWishes();
+          loadLocalFallback();
+        }
+      });
+    }
+
+    document.getElementById('googleLoginBtn').addEventListener('click', async () => {
+      if (!isFirebaseConfigured) return showToast('請先在程式碼貼上 Firebase 設定碼');
+      try {
+        await signInWithPopup(auth, new GoogleAuthProvider());
+        authModal.classList.add('hidden');
+        showToast('Google 登入成功！');
+      } catch (e) {
+        showToast('登入失敗：' + e.message);
+      }
+    });
+
+    document.getElementById('emailLoginBtn').addEventListener('click', async () => {
+      if (!isFirebaseConfigured) return showToast('請先在程式碼貼上 Firebase 設定碼');
+      const email = document.getElementById('authEmail').value.trim();
+      const pass = document.getElementById('authPassword').value;
+      try {
+        await signInWithEmailAndPassword(auth, email, pass);
+        authModal.classList.add('hidden');
+        showToast('登入成功！');
+      } catch (e) {
+        showToast('登入失敗：' + e.message);
+      }
+    });
+
+    document.getElementById('emailSignupBtn').addEventListener('click', async () => {
+      if (!isFirebaseConfigured) return showToast('請先在程式碼貼上 Firebase 設定碼');
+      const email = document.getElementById('authEmail').value.trim();
+      const pass = document.getElementById('authPassword').value;
+      try {
+        await createUserWithEmailAndPassword(auth, email, pass);
+        authModal.classList.add('hidden');
+        showToast('註冊並登入成功！');
+      } catch (e) {
+        showToast('註冊失敗：' + e.message);
+      }
+    });
+
+    document.getElementById('logoutBtn').addEventListener('click', async () => {
+      if (auth) await signOut(auth);
+      authModal.classList.add('hidden');
+      showToast('已登出');
+    });
+
+    function loadLocalFallback() {
+      books = JSON.parse(localStorage.getItem('bs_local_books') || '[]');
+      wishes = JSON.parse(localStorage.getItem('bs_local_wishes') || '[]');
+      renderLibrary();
+      renderWishlistAndCalendar();
+    }
+
+    function subscribeUserData(uid) {
+      unsubscribeBooks = onSnapshot(collection(db, 'users', uid, 'books'), (snap) => {
+        books = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        renderLibrary();
+      });
+      unsubscribeWishes = onSnapshot(collection(db, 'users', uid, 'wishes'), (snap) => {
+        wishes = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+        renderWishlistAndCalendar();
+      });
+    }
+
+    async function persistBook(bookObj) {
+      if (isFirebaseConfigured && currentUser) {
+        await setDoc(doc(db, 'users', currentUser.uid, 'books', bookObj.id), bookObj);
+      } else {
+        const idx = books.findIndex(b => b.id === bookObj.id);
+        if (idx >= 0) books[idx] = bookObj; else books.push(bookObj);
+        localStorage.setItem('bs_local_books', JSON.stringify(books));
+        renderLibrary();
+      }
+    }
+
+    async function removeBook(bookId) {
+      if (isFirebaseConfigured && currentUser) {
+        await deleteDoc(doc(db, 'users', currentUser.uid, 'books', bookId));
+      } else {
+        books = books.filter(b => b.id !== bookId);
+        localStorage.setItem('bs_local_books', JSON.stringify(books));
+        renderLibrary();
+      }
+    }
+
+    async function persistWish(wishObj) {
+      if (isFirebaseConfigured && currentUser) {
+        await setDoc(doc(db, 'users', currentUser.uid, 'wishes', wishObj.id), wishObj);
+      } else {
+        const idx = wishes.findIndex(w => w.id === wishObj.id);
+        if (idx >= 0) wishes[idx] = wishObj; else wishes.push(wishObj);
+        localStorage.setItem('bs_local_wishes', JSON.stringify(wishes));
+        renderWishlistAndCalendar();
+      }
+    }
+
+    async function removeWish(wishId) {
+      if (isFirebaseConfigured && currentUser) {
+        await deleteDoc(doc(db, 'users', currentUser.uid, 'wishes', wishId));
+      } else {
+        wishes = wishes.filter(w => w.id !== wishId);
+        localStorage.setItem('bs_local_wishes', JSON.stringify(wishes));
+        renderWishlistAndCalendar();
+      }
+    }
+
+    // ==================== 書架標籤管理 ====================
+    function renderShelves() {
+      const container = document.getElementById('shelfTagsList');
+      const select = document.getElementById('fShelf');
+      container.innerHTML = shelves.map(s => `
+        <span class="px-2.5 py-1 rounded-full bg-paper-bg dark:bg-darkPaper-bg border border-paper-border dark:border-darkPaper-border text-xs flex items-center gap-1">
+          ${s}
+          ${s !== '預設書櫃' ? `<button onclick="window._delShelf('${s}')" class="text-rose-500 ml-1">&times;</button>` : ''}
+        </span>
+      `).join('');
+      select.innerHTML = shelves.map(s => `<option value="${s}">${s}</option>`).join('');
+    }
+    window._delShelf = (name) => {
+      shelves = shelves.filter(s => s !== name);
+      localStorage.setItem('bs_shelves', JSON.stringify(shelves));
+      renderShelves();
+    };
+    document.getElementById('addShelfBtn').addEventListener('click', () => {
+      const val = document.getElementById('newShelfInput').value.trim();
+      if (val && !shelves.includes(val)) {
+        shelves.push(val);
+        localStorage.setItem('bs_shelves', JSON.stringify(shelves));
+        document.getElementById('newShelfInput').value = '';
+        renderShelves();
+      }
+    });
+    renderShelves();
+
+    // ==================== 智慧拆解系列與集數 + ISBN 自動查詢 ====================
+    function parseSeriesAndVolume(rawTitle) {
+      if (!rawTitle) return { series: '', volume: 1 };
+      // 嘗試匹配末尾集數，例如 "獵人 38"、"獵人 (38)"、"獵人 第38集"、"Vol. 38"
+      const match = rawTitle.match(/^(.*?)[\s\(\[（【]*(?:第|Vol\.?|#)?\s*(\d+(?:\.\d+)?)\s*(?:集|卷|冊|話)?[\)\]）】]*$/i);
+      if (match && match[1].trim()) {
+        return { series: match[1].trim(), volume: parseFloat(match[2]) };
+      }
+      return { series: rawTitle.trim(), volume: 1 };
+    }
+
+    async function fetchBookInfoByISBN(isbn) {
+      const cleanIsbn = isbn.replace(/[^0-9Xx]/g, '');
+      let result = { isbn: cleanIsbn, title: '', author: '', cover: '', series: '', volume: 1 };
+
+      // 1. 查詢 Google Books API
+      try {
+        const res = await fetch(`https://www.googleapis.com/books/v1/volumes?q=isbn:${cleanIsbn}`);
+        const data = await res.json();
+        if (data.items && data.items.length > 0) {
+          const info = data.items[0].volumeInfo;
+          result.title = info.title || '';
+          result.author = (info.authors || []).join(', ');
+          if (info.imageLinks) {
+            result.cover = (info.imageLinks.thumbnail || info.imageLinks.smallThumbnail || '').replace('http://', 'https://');
+          }
+        }
+      } catch (e) { console.warn('Google Books 查詢失敗', e); }
+
+      // 2. 若缺資料，補查 Open Library API
+      if (!result.title || !result.cover) {
+        try {
+          const res2 = await fetch(`https://openlibrary.org/api/books?bibkeys=ISBN:${cleanIsbn}&format=json&jscmd=data`);
+          const data2 = await res2.json();
+          const key = `ISBN:${cleanIsbn}`;
+          if (data2[key]) {
+            if (!result.title) result.title = data2[key].title || '';
+            if (!result.author && data2[key].authors) result.author = data2[key].authors.map(a => a.name).join(', ');
+            if (!result.cover && data2[key].cover) result.cover = data2[key].cover.medium || data2[key].cover.small || '';
+          }
+        } catch (e) { console.warn('Open Library 查詢失敗', e); }
+      }
+
+      const parsed = parseSeriesAndVolume(result.title);
+      result.series = parsed.series;
+      result.volume = parsed.volume;
+      return result;
+    }
+
+    // ==================== 相機條碼掃描器 ====================
+    const startScanBtn = document.getElementById('startScanBtn');
+    const stopScanBtn = document.getElementById('stopScanBtn');
+    const torchBtn = document.getElementById('torchBtn');
+
+    startScanBtn.addEventListener('click', async () => {
+      if (isScanning) return;
+      html5QrCode = new Html5Qrcode("reader");
+      try {
+        await html5QrCode.start(
+          { facingMode: "environment" },
+          { fps: 12, qrbox: { width: 260, height: 140 } },
+          async (decodedText) => {
+            const now = Date.now();
+            if (decodedText === lastScannedCode && now - lastScanTime < 3000) return;
+            lastScannedCode = decodedText;
+            lastScanTime = now;
+
+            // 震動回饋
+            if (navigator.vibrate) navigator.vibrate(80);
+            const continuous = document.getElementById('continuousScanToggle').checked;
+            if (!continuous) await stopScanner();
+            handleScannedOrManualISBN(decodedText, continuous);
+          }
+        );
+        isScanning = true;
+        startScanBtn.classList.add('hidden');
+        stopScanBtn.classList.remove('hidden');
+        torchBtn.classList.remove('hidden');
+      } catch (err) {
+        showToast('無法開啟相機，請確認網址為 HTTPS 並允許相機權限');
+      }
+    });
+
+    async function stopScanner() {
+      if (html5QrCode && isScanning) {
+        try {
+          await html5QrCode.stop();
+          html5QrCode.clear();
+        } catch (e) {}
+      }
+      isScanning = false;
+      torchOn = false;
+      startScanBtn.classList.remove('hidden');
+      stopScanBtn.classList.add('hidden');
+      torchBtn.classList.add('hidden');
+    }
+    stopScanBtn.addEventListener('click', stopScanner);
+
+    torchBtn.addEventListener('click', async () => {
+      if (!html5QrCode || !isScanning) return;
+      try {
+        torchOn = !torchOn;
+        await html5QrCode.applyVideoConstraints({ advanced: [{ torch: torchOn }] });
+        showToast(torchOn ? '手電筒已開啟' : '手電筒已關閉');
+      } catch (e) {
+        showToast('此裝置瀏覽器不支援網頁手電筒');
+      }
+    });
+
+    document.getElementById('lookupIsbnBtn').addEventListener('click', () => {
+      const isbn = document.getElementById('manualIsbnInput').value.trim();
+      if (!isbn) return showToast('請輸入 ISBN');
+      handleScannedOrManualISBN(isbn, false);
+    });
+
+    async function handleScannedOrManualISBN(isbn, isContinuous) {
+      showToast(`查詢條碼 ${isbn} 中...`);
+      const cleanIsbn = isbn.replace(/[^0-9Xx]/g, '');
+      const existing = books.filter(b => b.isbn === cleanIsbn);
+      const fetched = await fetchBookInfoByISBN(cleanIsbn);
+
+      if (isContinuous) {
+        // 連續掃描模式：若已存在則跳警告；若不存在則直接快速入庫
+        if (existing.length > 0) {
+          alert(`⚠️ 重複提醒！\n你已經買過《${existing[0].series} 第${existing[0].volume}集》囉！`);
+        } else {
+          const newBook = {
+            id: 'bk_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+            series: fetched.series || `未命名 (${cleanIsbn})`,
+            edition: '單行本',
+            volume: fetched.volume || 1,
+            title: fetched.title || `ISBN ${cleanIsbn}`,
+            author: fetched.author || '',
+            isbn: cleanIsbn,
+            cover: fetched.cover || '',
+            format: 'physical',
+            price: 0,
+            shelf: '預設書櫃',
+            readStatus: 'unread',
+            tradeStatus: 'keep',
+            tradeNote: '',
+            note: '',
+            createdAt: new Date().toISOString()
+          };
+          await persistBook(newBook);
+          showToast(`✅ 已快速加入：${newBook.series} #${newBook.volume}`);
+        }
+      } else {
+        openBookModal(null, fetched, existing);
+      }
+    }
+
+    // 批次 ISBN 建檔
+    document.getElementById('runBatchIsbnBtn').addEventListener('click', async () => {
+      const raw = document.getElementById('batchIsbnInput').value.trim();
+      if (!raw) return showToast('請貼上 ISBN 清單');
+      const lines = raw.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+      const progress = document.getElementById('batchProgressText');
+      let added = 0, skipped = 0;
+
+      for (let i = 0; i < lines.length; i++) {
+        progress.textContent = `處理中 (${i + 1}/${lines.length})：${lines[i]}`;
+        const cleanIsbn = lines[i].replace(/[^0-9Xx]/g, '');
+        if (books.some(b => b.isbn === cleanIsbn)) {
+          skipped++;
+          continue;
+        }
+        const fetched = await fetchBookInfoByISBN(cleanIsbn);
+        await persistBook({
+          id: 'bk_' + Date.now() + '_' + i,
+          series: fetched.series || `未命名 (${cleanIsbn})`,
+          edition: '單行本',
+          volume: fetched.volume || 1,
+          title: fetched.title || `ISBN ${cleanIsbn}`,
+          author: fetched.author || '',
+          isbn: cleanIsbn,
+          cover: fetched.cover || '',
+          format: 'physical',
+          price: 0,
+          shelf: '預設書櫃',
+          readStatus: 'unread',
+          tradeStatus: 'keep',
+          tradeNote: '',
+          note: '',
+          createdAt: new Date().toISOString()
+        });
+        added++;
+      }
+      progress.textContent = `完成！新增 ${added} 冊，略過重複 ${skipped} 冊。`;
+      document.getElementById('batchIsbnInput').value = '';
+      showToast(`批次建檔完成：新增 ${added} 冊`);
+    });
+
+    // ==================== 書籍新增/編輯彈窗邏輯 ====================
+    const bookModal = document.getElementById('bookModal');
+    document.getElementById('openManualAddBtn').addEventListener('click', () => openBookModal(null, {}, []));
+    document.getElementById('closeBookModalBtn').addEventListener('click', () => bookModal.classList.add('hidden'));
+
+    function openBookModal(existingBook = null, prefill = {}, duplicateMatches = []) {
+      editingBookId = existingBook ? existingBook.id : null;
+      document.getElementById('bookModalTitle').textContent = existingBook ? '編輯書籍資料' : '新增藏書';
+      document.getElementById('deleteBookBtn').classList.toggle('hidden', !existingBook);
+
+      const data = existingBook || prefill;
+      document.getElementById('fSeries').value = data.series || '';
+      document.getElementById('fEdition').value = data.edition || '單行本';
+      document.getElementById('fVolume').value = data.volume ?? 1;
+      document.getElementById('fTitle').value = data.title || '';
+      document.getElementById('fAuthor').value = data.author || '';
+      document.getElementById('fIsbn').value = data.isbn || '';
+      document.getElementById('fFormat').value = data.format || 'physical';
+      document.getElementById('fPrice').value = data.price ?? 0;
+      document.getElementById('fShelf').value = data.shelf || shelves[0] || '預設書櫃';
+      document.getElementById('fReadStatus').value = data.readStatus || 'unread';
+      document.getElementById('fTradeStatus').value = data.tradeStatus || 'keep';
+      document.getElementById('fTradeNote').value = data.tradeNote || '';
+      document.getElementById('fNote').value = data.note || '';
+
+      const coverUrl = data.cover || '';
+      document.getElementById('bookCoverUrlInput').value = coverUrl;
+      document.getElementById('bookCoverPreview').src = coverUrl || 'https://placehold.co/120x170/e5dccb/7a6c5d?text=No+Cover';
+
+      // 重複提醒檢查（比對同 ISBN 或同系列+版本+集數）
+      const dupBanner = document.getElementById('duplicateWarningBanner');
+      let dups = duplicateMatches;
+      if (!existingBook && dups.length === 0 && data.series) {
+        dups = books.filter(b => b.series === data.series && Number(b.volume) === Number(data.volume));
+      }
+      if (!existingBook && dups.length > 0) {
+        dupBanner.classList.remove('hidden');
+        document.getElementById('duplicateDetailText').textContent =
+          `已收藏：《${dups[0].series}（${dups[0].edition}）第 ${dups[0].volume} 集》｜書架：${dups[0].shelf}`;
+      } else {
+        dupBanner.classList.add('hidden');
+      }
+
+      bookModal.classList.remove('hidden');
+    }
+
+    // 拍書封壓縮轉 Base64 預覽（節省資料庫空間）
+    document.getElementById('coverCameraInput').addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (ev) => {
+        const img = new Image();
+        img.onload = () => {
+          const canvas = document.createElement('canvas');
+          const maxW = 240;
+          const scale = maxW / img.width;
+          canvas.width = maxW;
+          canvas.height = img.height * scale;
+          canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+          const dataUrl = canvas.toDataURL('image/jpeg', 0.75);
+          document.getElementById('bookCoverPreview').src = dataUrl;
+          document.getElementById('bookCoverUrlInput').value = dataUrl;
+        };
+        img.src = ev.target.result;
+      };
+      reader.readAsDataURL(file);
+    });
+
+    document.getElementById('bookCoverUrlInput').addEventListener('input', (e) => {
+      const url = e.target.value.trim();
+      if (url) document.getElementById('bookCoverPreview').src = url;
+    });
+
+    document.getElementById('googleImgSearchBtn').addEventListener('click', () => {
+      const q = encodeURIComponent(`${document.getElementById('fSeries').value} ${document.getElementById('fVolume').value} 封面`);
+      window.open(`https://www.google.com/search?tbm=isch&q=${q}`, '_blank');
+    });
+
+    document.getElementById('saveBookBtn').addEventListener('click', async () => {
+      const series = document.getElementById('fSeries').value.trim();
+      if (!series) return showToast('請輸入作品系列名稱');
+      const vol = parseFloat(document.getElementById('fVolume').value) || 1;
+      const edition = document.getElementById('fEdition').value;
+
+      const bookObj = {
+        id: editingBookId || ('bk_' + Date.now()),
+        series,
+        edition,
+        volume: vol,
+        title: document.getElementById('fTitle').value.trim() || `${series} ${vol}`,
+        author: document.getElementById('fAuthor').value.trim(),
+        isbn: document.getElementById('fIsbn').value.trim(),
+        cover: document.getElementById('bookCoverUrlInput').value.trim(),
+        format: document.getElementById('fFormat').value,
+        price: Number(document.getElementById('fPrice').value) || 0,
+        shelf: document.getElementById('fShelf').value,
+        readStatus: document.getElementById('fReadStatus').value,
+        tradeStatus: document.getElementById('fTradeStatus').value,
+        tradeNote: document.getElementById('fTradeNote').value.trim(),
+        note: document.getElementById('fNote').value.trim(),
+        createdAt: new Date().toISOString()
+      };
+
+      await persistBook(bookObj);
+      bookModal.classList.add('hidden');
+      showToast('已儲存至雲端書櫃！');
+    });
+
+    document.getElementById('deleteBookBtn').addEventListener('click', async () => {
+      if (!editingBookId) return;
+      if (confirm('確定要刪除這本藏書嗎？')) {
+        await removeBook(editingBookId);
+        bookModal.classList.add('hidden');
+        showToast('已刪除書籍');
+      }
+    });
+
+    // ==================== 藏書分層渲染（系列 -> 版本 -> 單冊 & 自動缺冊提示） ====================
+    document.getElementById('searchInput').addEventListener('input', (e) => {
+      document.getElementById('clearSearchBtn').classList.toggle('hidden', !e.target.value);
+      renderLibrary();
+    });
+    document.getElementById('clearSearchBtn').addEventListener('click', () => {
+      document.getElementById('searchInput').value = '';
+      document.getElementById('clearSearchBtn').classList.add('hidden');
+      renderLibrary();
+    });
+
+    document.querySelectorAll('.filter-chip').forEach(btn => {
+      btn.addEventListener('click', () => {
+        currentFilter = btn.dataset.filter;
+        document.querySelectorAll('.filter-chip').forEach(c => {
+          c.classList.remove('active', 'bg-paper-accent', 'text-white', 'dark:bg-darkPaper-accent', 'dark:text-darkPaper-bg');
+          c.classList.add('bg-paper-card', 'dark:bg-darkPaper-card', 'border', 'border-paper-border', 'dark:border-darkPaper-border');
+        });
+        btn.classList.add('active', 'bg-paper-accent', 'text-white', 'dark:bg-darkPaper-accent', 'dark:text-darkPaper-bg');
+        btn.classList.remove('bg-paper-card', 'dark:bg-darkPaper-card', 'border');
+        renderLibrary();
+      });
+    });
+
+    function calculateMissingVolumes(vols) {
+      const intVols = [...new Set(vols.filter(v => Number.isInteger(v) && v > 0))].sort((a, b) => a - b);
+      if (intVols.length === 0) return [];
+      const maxVol = intVols[intVols.length - 1];
+      const missing = [];
+      for (let i = 1; i < maxVol; i++) {
+        if (!intVols.includes(i)) missing.push(i);
+      }
+      return missing;
+    }
+
+    function renderLibrary() {
+      // 更新頂部統計
+      const physicalCount = books.filter(b => b.format !== 'ebook').length;
+      const ebookCount = books.filter(b => b.format === 'ebook').length;
+      const readCount = books.filter(b => b.readStatus === 'read').length;
+      const forSaleCount = books.filter(b => b.tradeStatus === 'forsale').length;
+      const totalCost = books.reduce((sum, b) => sum + (Number(b.price) || 0), 0);
+
+      document.getElementById('statTotal').innerHTML = `${books.length} <span class="text-xs font-normal">冊</span>`;
+      document.getElementById('statPhysical').textContent = physicalCount;
+      document.getElementById('statEbook').textContent = ebookCount;
+      document.getElementById('statReadProgress').textContent = `已讀 ${readCount} 冊`;
+      document.getElementById('statCost').textContent = `$${totalCost.toLocaleString()}`;
+      document.getElementById('statForSale').textContent = `待售 ${forSaleCount} 冊`;
+
+      // 依「系列 + 版本」分組
+      const query = document.getElementById('searchInput').value.trim().toLowerCase();
+      const groups = {};
+
+      books.forEach(b => {
+        if (currentFilter === 'physical' && b.format === 'ebook') return;
+        if (currentFilter === 'ebook' && b.format !== 'ebook') return;
+        if (currentFilter === 'forsale' && b.tradeStatus !== 'forsale') return;
+        if (currentFilter === 'lent' && b.tradeStatus !== 'lent') return;
+
+        if (query) {
+          const hay = `${b.series} ${b.title} ${b.author} ${b.isbn} ${b.edition}`.toLowerCase();
+          if (!hay.includes(query)) return;
+        }
+
+        const key = `${b.series}|||${b.edition || '單行本'}`;
+        if (!groups[key]) {
+          groups[key] = {
+            series: b.series,
+            edition: b.edition || '單行本',
+            author: b.author,
+            items: []
+          };
+        }
+        groups[key].items.push(b);
+      });
+
+      const groupList = Object.values(groups).map(g => {
+        g.items.sort((a, b) => Number(a.volume) - Number(b.volume));
+        g.missing = calculateMissingVolumes(g.items.map(i => Number(i.volume)));
+        return g;
+      }).filter(g => currentFilter !== 'missing' || g.missing.length > 0);
+
+      document.getElementById('statSeriesCount').textContent = `${Object.keys(groups).length} 個系列版本`;
+
+      const container = document.getElementById('seriesListContainer');
+      if (groupList.length === 0) {
+        container.innerHTML = `
+          <div class="text-center py-12 text-paper-muted dark:text-darkPaper-muted text-sm space-y-2">
+            <p>目前沒有符合條件的藏書</p>
+            <p class="text-xs">點擊下方「掃描建檔」開始建立你的雲端書櫃吧！</p>
+          </div>`;
+        return;
+      }
+
+      container.innerHTML = groupList.map(g => {
+        const coverItem = g.items.find(i => i.cover) || g.items[0];
+        const coverUrl = coverItem?.cover || 'https://placehold.co/100x140/e5dccb/7a6c5d?text=Book';
+        const missingHtml = g.missing.length > 0
+          ? `<div class="mt-1.5 text-[11px] px-2 py-0.5 rounded bg-amber-100 dark:bg-amber-950 text-amber-800 dark:text-amber-300 inline-block">
+               ⚠️ 缺第 ${g.missing.join(', ')} 集
+             </div>`
+          : `<div class="mt-1.5 text-[11px] text-emerald-600 dark:text-emerald-400">✓ 目前集數連貫</div>`;
+
+        const volsBadges = g.items.map(item => {
+          const isEbook = item.format === 'ebook';
+          const badgeBorder = item.tradeStatus === 'forsale'
+            ? 'border-amber-500 bg-amber-50 dark:bg-amber-950/60'
+            : (isEbook ? 'border-sky-400/70 bg-sky-50/60 dark:bg-sky-950/40' : 'border-paper-border dark:border-darkPaper-border bg-paper-bg dark:bg-darkPaper-bg');
+          return `
+            <button onclick="window._editBook('${item.id}')" class="px-2.5 py-1 rounded-lg border ${badgeBorder} text-xs font-medium flex items-center gap-1 hover:opacity-80">
+              <span>${isEbook ? '📱' : ''}${item.volume}</span>
+              ${item.readStatus === 'read' ? '<span class="text-[10px] text-emerald-600">✓</span>' : ''}
+            </button>
+          `;
+        }).join('');
+
+        return `
+          <div class="bg-paper-card dark:bg-darkPaper-card border border-paper-border dark:border-darkPaper-border rounded-2xl p-3.5 shadow-sm">
+            <div class="flex gap-3">
+              <img src="${coverUrl}" class="w-14 h-20 object-cover rounded-lg shadow-sm shrink-0 bg-white" alt="封面" />
+              <div class="flex-1 min-w-0">
+                <div class="flex items-start justify-between gap-2">
+                  <h3 class="font-bold text-sm truncate">${g.series}</h3>
+                  <span class="text-[10px] px-2 py-0.5 rounded-full bg-paper-bg dark:bg-darkPaper-bg border border-paper-border dark:border-darkPaper-border shrink-0">
+                    ${g.edition}
+                  </span>
+                </div>
+                <div class="text-xs text-paper-muted dark:text-darkPaper-muted mt-0.5 truncate">
+                  ${g.author || '未知作者'} · 已收 ${g.items.length} 冊
+                </div>
+                ${missingHtml}
+              </div>
+            </div>
+            <!-- 單冊集數按鈕列（點擊可編輯單冊） -->
+            <div class="mt-3 pt-2.5 border-t border-paper-border/60 dark:border-darkPaper-border/60 flex flex-wrap gap-1.5">
+              ${volsBadges}
+              <button onclick="window._quickAddVol('${g.series.replace(/'/g, "\\'")}', '${g.edition}', ${(g.items[g.items.length - 1]?.volume || 0) + 1})"
+                class="px-2 py-1 rounded-lg border border-dashed border-paper-accent/60 dark:border-darkPaper-accent/60 text-paper-accent dark:text-darkPaper-accent text-xs">
+                + 續集
+              </button>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    window._editBook = (id) => {
+      const target = books.find(b => b.id === id);
+      if (target) openBookModal(target);
+    };
+
+    window._quickAddVol = (series, edition, nextVol) => {
+      openBookModal(null, { series, edition, volume: nextVol, title: `${series} ${nextVol}` });
+    };
+
+    // ==================== 待購清單 ＆ 購書月曆（方案 A + 方案 C） ====================
+    document.getElementById('addWishBtn').addEventListener('click', async () => {
+      const series = document.getElementById('wishSeries').value.trim();
+      if (!series) return showToast('請輸入系列名稱');
+      const wishObj = {
+        id: 'ws_' + Date.now(),
+        series,
+        vol: document.getElementById('wishVol').value.trim() || '新刊',
+        releaseDate: document.getElementById('wishDate').value,
+        price: Number(document.getElementById('wishPrice').value) || 0,
+        note: document.getElementById('wishNote').value.trim(),
+        checked: false
+      };
+      await persistWish(wishObj);
+      document.getElementById('wishSeries').value = '';
+      document.getElementById('wishVol').value = '';
+      document.getElementById('wishNote').value = '';
+      showToast('已加入待購與發售日曆！');
+    });
+
+    // 視圖切換：待購清單 vs 發售月曆
+    document.getElementById('viewWishListBtn').addEventListener('click', () => {
+      document.getElementById('wishlistContainer').classList.remove('hidden');
+      document.getElementById('calendarContainer').classList.add('hidden');
+      document.getElementById('viewWishListBtn').classList.add('bg-paper-accent', 'text-white', 'dark:bg-darkPaper-accent', 'dark:text-darkPaper-bg');
+      document.getElementById('viewCalendarBtn').classList.remove('bg-paper-accent', 'text-white', 'dark:bg-darkPaper-accent', 'dark:text-darkPaper-bg');
+    });
+    document.getElementById('viewCalendarBtn').addEventListener('click', () => {
+      document.getElementById('wishlistContainer').classList.add('hidden');
+      document.getElementById('calendarContainer').classList.remove('hidden');
+      document.getElementById('viewCalendarBtn').classList.add('bg-paper-accent', 'text-white', 'dark:bg-darkPaper-accent', 'dark:text-darkPaper-bg');
+      document.getElementById('viewWishListBtn').classList.remove('bg-paper-accent', 'text-white', 'dark:bg-darkPaper-accent', 'dark:text-darkPaper-bg');
+      renderCalendar();
+    });
+
+    // 方案 C：一鍵加入 Google 行事曆 URL ＆ 下載 .ics 檔案
+    window._openGoogleCal = (id) => {
+      const w = wishes.find(x => x.id === id);
+      if (!w) return;
+      const dateStr = (w.releaseDate || new Date().toISOString().slice(0, 10)).replace(/-/g, '');
+      const title = encodeURIComponent(`購買新書：${w.series} ${w.vol}`);
+      const details = encodeURIComponent(`備註：${w.note || '無'}｜預算：$${w.price}`);
+      const url = `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${title}&dates=${dateStr}/${dateStr}&details=${details}`;
+      window.open(url, '_blank');
+    };
+
+    window._downloadIcs = (id) => {
+      const w = wishes.find(x => x.id === id);
+      if (!w) return;
+      const dateStr = (w.releaseDate || new Date().toISOString().slice(0, 10)).replace(/-/g, '');
+      const ics = [
+        'BEGIN:VCALENDAR',
+        'VERSION:2.0',
+        'BEGIN:VEVENT',
+        `DTSTART;VALUE=DATE:${dateStr}`,
+        `DTEND;VALUE=DATE:${dateStr}`,
+        `SUMMARY:購買新書：${w.series} ${w.vol}`,
+        `DESCRIPTION:${w.note || ''} (預算 $${w.price})`,
+        'END:VEVENT',
+        'END:VCALENDAR'
+      ].join('\r\n');
+      const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `${w.series}_${w.vol}.ics`;
+      a.click();
+    };
+
+    window._toggleWishCheck = async (id) => {
+      const w = wishes.find(x => x.id === id);
+      if (w) {
+        w.checked = !w.checked;
+        await persistWish(w);
+      }
+    };
+
+    window._delWish = async (id) => {
+      await removeWish(id);
+      showToast('已移除待購項目');
+    };
+
+    // 待購批次轉入藏書
+    document.getElementById('batchMoveWishToLibBtn').addEventListener('click', async () => {
+      const selected = wishes.filter(w => w.checked);
+      if (selected.length === 0) return showToast('請先勾選已買到的待購書籍');
+      for (const w of selected) {
+        const volNum = parseFloat((w.vol.match(/\d+(?:\.\d+)?/) || ['1'])[0]);
+        await persistBook({
+          id: 'bk_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5),
+          series: w.series,
+          edition: '單行本',
+          volume: volNum,
+          title: `${w.series} ${w.vol}`,
+          author: '',
+          isbn: '',
+          cover: '',
+          format: 'physical',
+          price: w.price || 0,
+          shelf: '預設書櫃',
+          readStatus: 'unread',
+          tradeStatus: 'keep',
+          tradeNote: '',
+          note: w.note || '',
+          createdAt: new Date().toISOString()
+        });
+        await removeWish(w.id);
+      }
+      showToast(`🎉 已將 ${selected.length} 本待購書轉入藏書！`);
+    });
+
+    function renderWishlistAndCalendar() {
+      const container = document.getElementById('wishlistContainer');
+      if (wishes.length === 0) {
+        container.innerHTML = `<div class="text-center py-8 text-xs text-paper-muted dark:text-darkPaper-muted">目前沒有待購書籍，上方可新增想買的新刊與發售日！</div>`;
+      } else {
+        const sorted = [...wishes].sort((a, b) => (a.releaseDate || '9999').localeCompare(b.releaseDate || '9999'));
+        container.innerHTML = sorted.map(w => `
+          <div class="bg-paper-card dark:bg-darkPaper-card border border-paper-border dark:border-darkPaper-border rounded-xl p-3 flex items-start gap-2.5">
+            <input type="checkbox" ${w.checked ? 'checked' : ''} onchange="window._toggleWishCheck('${w.id}')" class="mt-1 w-4 h-4 accent-emerald-600 rounded" />
+            <div class="flex-1 min-w-0">
+              <div class="flex items-center justify-between gap-2">
+                <span class="font-bold text-sm truncate">${w.series} · ${w.vol}</span>
+                ${w.releaseDate ? `<span class="text-[11px] px-2 py-0.5 rounded bg-paper-bg dark:bg-darkPaper-bg text-paper-accent dark:text-darkPaper-accent shrink-0">📅 ${w.releaseDate}</span>` : ''}
+              </div>
+              <div class="text-xs text-paper-muted dark:text-darkPaper-muted mt-0.5">
+                ${w.price ? `預算 $${w.price} · ` : ''}${w.note || '無備註'}
+              </div>
+              <!-- 方案 C 雙軌行事曆按鈕 -->
+              <div class="flex flex-wrap gap-1.5 mt-2">
+                <button onclick="window._openGoogleCal('${w.id}')" class="text-[11px] px-2 py-1 rounded-lg bg-sky-50 dark:bg-sky-950/60 text-sky-700 dark:text-sky-300 border border-sky-200 dark:border-sky-800">
+                  + Google 行事曆
+                </button>
+                <button onclick="window._downloadIcs('${w.id}')" class="text-[11px] px-2 py-1 rounded-lg border border-paper-border dark:border-darkPaper-border">
+                  下載 .ics (iPhone日曆)
+                </button>
+                <button onclick="window._delWish('${w.id}')" class="text-[11px] px-2 py-1 text-rose-500 ml-auto">刪除</button>
+              </div>
+            </div>
+          </div>
+        `).join('');
+      }
+      renderCalendar();
+    }
+
+    // 方案 A：月曆渲染
+    document.getElementById('prevMonthBtn').addEventListener('click', () => {
+      calMonth--; if (calMonth < 0) { calMonth = 11; calYear--; } renderCalendar();
+    });
+    document.getElementById('nextMonthBtn').addEventListener('click', () => {
+      calMonth++; if (calMonth > 11) { calMonth = 0; calYear++; } renderCalendar();
+    });
+
+    function renderCalendar() {
+      document.getElementById('calendarMonthLabel').textContent = `${calYear}年 ${calMonth + 1}月`;
+      const firstDay = new Date(calYear, calMonth, 1).getDay();
+      const daysInMonth = new Date(calYear, calMonth + 1, 0).getDate();
+      const grid = document.getElementById('calendarGrid');
+      const monthStr = `${calYear}-${String(calMonth + 1).padStart(2, '0')}`;
+      const monthEvents = wishes.filter(w => w.releaseDate && w.releaseDate.startsWith(monthStr));
+
+      let cells = '';
+      for (let i = 0; i < firstDay; i++) cells += `<div></div>`;
+      for (let d = 1; d <= daysInMonth; d++) {
+        const fullDate = `${monthStr}-${String(d).padStart(2, '0')}`;
+        const hasEvent = monthEvents.some(e => e.releaseDate === fullDate);
+        cells += `
+          <div class="py-1.5 rounded-lg ${hasEvent ? 'bg-paper-accent text-white dark:bg-darkPaper-accent dark:text-darkPaper-bg font-bold' : ''}">
+            ${d}
+          </div>`;
+      }
+      grid.innerHTML = cells;
+
+      const listEl = document.getElementById('calendarDayEvents');
+      if (monthEvents.length === 0) {
+        listEl.innerHTML = `<div class="text-paper-muted dark:text-darkPaper-muted">本月尚無排定發售的新書</div>`;
+      } else {
+        listEl.innerHTML = monthEvents.map(e => `
+          <div class="flex items-center justify-between py-1">
+            <span>📅 <b>${e.releaseDate.slice(5)}</b>｜${e.series} ${e.vol}</span>
+            <button onclick="window._openGoogleCal('${e.id}')" class="text-sky-600 dark:text-sky-400 underline">+日曆</button>
+          </div>
+        `).join('');
+      }
+    }
+
+    // ==================== 分享卡 ＆ 二手售書清單圖片生成 ====================
+    const sharePreviewWrapper = document.getElementById('shareCardPreviewWrapper');
+    const shareTarget = document.getElementById('shareCardCanvasTarget');
+
+    document.getElementById('genCollectionCardBtn').addEventListener('click', () => {
+      const seriesCount = new Set(books.map(b => b.series)).size;
+      const physical = books.filter(b => b.format !== 'ebook').length;
+      const ebook = books.filter(b => b.format === 'ebook').length;
+      const topSeries = [...new Set(books.map(b => b.series))].slice(0, 6);
+
+      shareTarget.innerHTML = `
+        <div class="space-y-3">
+          <div class="flex items-center justify-between border-b border-[#d5c3b3] pb-2">
+            <div>
+              <div class="text-xs tracking-widest uppercase text-[#7a6c5d]">MY BOOKSHELF</div>
+              <div class="text-lg font-bold">我的個人藏書統計卡</div>
+            </div>
+            <div class="text-xs text-[#7a6c5d]">${new Date().toLocaleDateString()}</div>
+          </div>
+          <div class="grid grid-cols-3 gap-2 text-center bg-white/70 rounded-xl p-3">
+            <div><div class="text-xl font-bold text-[#8c5a32]">${books.length}</div><div class="text-[11px]">總藏書冊數</div></div>
+            <div><div class="text-xl font-bold text-[#8c5a32]">${seriesCount}</div><div class="text-[11px]">收藏系列數</div></div>
+            <div><div class="text-sm font-bold text-[#8c5a32] pt-1">${physical}紙 / ${ebook}電</div><div class="text-[11px] mt-0.5">收藏比例</div></div>
+          </div>
+          <div>
+            <div class="text-xs font-bold mb-1.5 text-[#7a6c5d]">代表收藏作品：</div>
+            <div class="flex flex-wrap gap-1.5">
+              ${topSeries.length ? topSeries.map(s => `<span class="px-2.5 py-1 rounded-full bg-white/80 text-xs font-medium">《${s}》</span>`).join('') : '<span class="text-xs">尚無藏書資料</span>'}
+            </div>
+          </div>
+        </div>
+      `;
+      sharePreviewWrapper.classList.remove('hidden');
+    });
+
+    document.getElementById('genForSaleCardBtn').addEventListener('click', () => {
+      const forSaleBooks = books.filter(b => b.tradeStatus === 'forsale');
+      shareTarget.innerHTML = `
+        <div class="space-y-3">
+          <div class="flex items-center justify-between border-b border-[#d5c3b3] pb-2">
+            <div>
+              <div class="text-xs tracking-widest uppercase text-[#8c5a32] font-bold">SECOND-HAND BOOKS</div>
+              <div class="text-lg font-bold">二手書出清清單（共 ${forSaleBooks.length} 冊）</div>
+            </div>
+            <div class="text-xs text-[#7a6c5d]">${new Date().toLocaleDateString()}</div>
+          </div>
+          <div class="space-y-1.5 text-xs">
+            ${forSaleBooks.length ? forSaleBooks.map(b => `
+              <div class="flex justify-between items-center bg-white/75 px-3 py-2 rounded-lg">
+                <span class="font-medium">《${b.series}》${b.edition} 第${b.volume}集</span>
+                <span class="font-bold text-[#8c5a32]">${b.tradeNote || '私訊詢價'}</span>
+              </div>
+            `).join('') : '<div class="text-center py-4 text-[#7a6c5d]">目前沒有標記為「待售中」的書籍</div>'}
+          </div>
+        </div>
+      `;
+      sharePreviewWrapper.classList.remove('hidden');
+    });
+
+    document.getElementById('downloadShareCardBtn').addEventListener('click', async () => {
+      const canvas = await html2canvas(shareTarget, { scale: 2, useCORS: true });
+      const link = document.createElement('a');
+      link.download = `Bookshelf_Card_${Date.now()}.png`;
+      link.href = canvas.toDataURL('image/png');
+      link.click();
+      showToast('分享卡已下載！');
+    });
+
+    // ==================== Excel / CSV 匯出與匯入 ====================
+    document.getElementById('exportExcelBtn').addEventListener('click', () => {
+      if (books.length === 0) return showToast('目前沒有藏書可匯出');
+      const rows = books.map(b => ({
+        '系列名稱': b.series,
+        '版本': b.edition,
+        '集數': b.volume,
+        '完整書名': b.title,
+        '作者': b.author,
+        'ISBN': b.isbn,
+        '形式': b.format === 'ebook' ? '電子書' : '紙本',
+        '價格': b.price,
+        '書架分類': b.shelf,
+        '閱讀狀態': b.readStatus,
+        '流通狀態': b.tradeStatus,
+        '售價或借閱備註': b.tradeNote,
+        '備註': b.note
+      }));
+      const ws = XLSX.utils.json_to_sheet(rows);
+      const wb = XLSX.utils.book_new();
+      XLSX.utils.book_append_sheet(wb, ws, '我的藏書');
+      XLSX.writeFile(wb, `我的雲端書櫃備份_${new Date().toISOString().slice(0, 10)}.xlsx`);
+      showToast('Excel 備份已匯出！');
+    });
+
+    document.getElementById('importExcelInput').addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = async (ev) => {
+        const wb = XLSX.read(ev.target.result, { type: 'binary' });
+        const sheet = wb.Sheets[wb.SheetNames[0]];
+        const rows = XLSX.utils.sheet_to_json(sheet);
+        let count = 0;
+
+        for (const r of rows) {
+          // 同時相容自訂中文欄位與 BookBuddy 英文欄位 (Title, Series, Volume, Author, ISBN)
+          const rawTitle = r['完整書名'] || r['Title'] || '';
+          const parsed = parseSeriesAndVolume(rawTitle);
+          const series = r['系列名稱'] || r['Series'] || parsed.series || '未分類系列';
+          const volume = Number(r['集數'] || r['Volume'] || parsed.volume || 1);
+
+          await persistBook({
+            id: 'bk_' + Date.now() + '_' + count + '_' + Math.random().toString(36).slice(2, 5),
+            series: String(series),
+            edition: r['版本'] || '單行本',
+            volume,
+            title: String(rawTitle || `${series} ${volume}`),
+            author: String(r['作者'] || r['Author'] || ''),
+            isbn: String(r['ISBN'] || '').replace(/[^0-9Xx]/g, ''),
+            cover: '',
+            format: (r['形式'] === '電子書') ? 'ebook' : 'physical',
+            price: Number(r['價格'] || r['Price'] || 0),
+            shelf: r['書架分類'] || '預設書櫃',
+            readStatus: r['閱讀狀態'] || 'unread',
+            tradeStatus: r['流通狀態'] || 'keep',
+            tradeNote: r['售價或借閱備註'] || '',
+            note: String(r['備註'] || r['Notes'] || ''),
+            createdAt: new Date().toISOString()
+          });
+          count++;
+        }
+        showToast(`成功匯入 ${count} 筆藏書！`);
+        e.target.value = '';
+      };
+      reader.readAsBinaryString(file);
+    });
+  </script>
+</body>
+</html>
